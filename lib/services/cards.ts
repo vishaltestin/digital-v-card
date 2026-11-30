@@ -7,6 +7,33 @@ import { vcardFilename } from "@/lib/vcard"
 
 import { employeeInclude } from "./employees"
 
+/** `?src=` → scan channel. QR codes append `qr`, NFC tags append `nfc`. */
+export function channelFromSrc(src: string | null | undefined): ScanChannel {
+  if (src === "qr") return "QR"
+  if (src === "nfc") return "NFC"
+  return "LINK"
+}
+
+/**
+ * When a card is requested on a custom domain, it must belong to the company
+ * that verified that domain. App hosts and unknown hosts are allowed.
+ */
+export async function cardAllowedOnHost(
+  card: { companyId: string },
+  host: string | null,
+  appHostname: string,
+  db: Db = prisma
+): Promise<boolean> {
+  const h = (host ?? "").toLowerCase().split(":")[0]
+  if (!h || h === appHostname.split(":")[0]) return true
+  const owner = await db.company.findUnique({
+    where: { customDomain: h },
+    select: { id: true, customDomainVerifiedAt: true },
+  })
+  if (!owner || !owner.customDomainVerifiedAt) return true
+  return owner.id === card.companyId
+}
+
 export async function findCardBySlug(slug: string, db: Db = prisma) {
   if (!/^[a-z0-9-]{3,120}$/.test(slug)) return null
   return db.employee.findUnique({
@@ -24,6 +51,9 @@ export async function findCardBySlug(slug: string, db: Db = prisma) {
           supportEmail: true,
           supportPhone: true,
           cardFields: true,
+          cardTemplate: true,
+          customDomain: true,
+          customDomainVerifiedAt: true,
         },
       },
     },
@@ -103,8 +133,7 @@ export async function vcardResponse(
   const { card } = lookup
   const body = downloadableVCard(card, card.company)
   const url = new URL(request.url)
-  const channel: ScanChannel =
-    url.searchParams.get("src") === "qr" ? "QR" : "LINK"
+  const channel = channelFromSrc(url.searchParams.get("src"))
   await recordScan(card, "SAVE", channel, request.headers.get("user-agent"), db)
   return new Response(body, {
     status: 200,

@@ -11,6 +11,10 @@ import { prisma } from "@/lib/db"
 import { appUrl } from "@/lib/env"
 import { escapeHtml, layoutEmail, sendMail } from "@/lib/mailer"
 import { clientIp, rateLimit } from "@/lib/rate-limit"
+import {
+  requestPasswordReset,
+  resetPassword,
+} from "@/lib/services/password-reset"
 import { signInSchema, signUpSchema } from "@/lib/validation/auth"
 
 function safeNext(next: unknown, fallback: string) {
@@ -32,6 +36,7 @@ export async function signInAction(
     await signIn("credentials", {
       email: parsed.data.email,
       password: parsed.data.password,
+      remember: parsed.data.remember === false ? "false" : "true",
       redirectTo: safeNext(next, "/dashboard"),
     })
     return { ok: true, data: undefined }
@@ -106,4 +111,34 @@ export async function signUpAction(
     redirectTo: safeNext(next, "/onboarding"),
   })
   return { ok: true, data: undefined }
+}
+
+export async function forgotPasswordAction(
+  raw: unknown
+): Promise<ActionResult> {
+  try {
+    const ip = clientIp(await headers())
+    await requestPasswordReset(raw, { ip, baseUrl: appUrl() })
+    return {
+      ok: true,
+      data: undefined,
+      message:
+        "If an account exists for that email, a reset link is on its way.",
+    }
+  } catch (error) {
+    return toActionError(error)
+  }
+}
+
+export async function resetPasswordAction(
+  token: string,
+  raw: unknown
+): Promise<ActionResult<{ email: string }>> {
+  try {
+    const ip = clientIp(await headers())
+    const result = await resetPassword(token, raw, { ip })
+    return { ok: true, data: result }
+  } catch (error) {
+    return toActionError(error)
+  }
 }

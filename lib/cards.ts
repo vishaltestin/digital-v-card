@@ -26,6 +26,10 @@ export type CardEmployee = {
   workNumber: string | null
   website: string | null
   linkedinUrl: string | null
+  xUrl?: string | null
+  instagramUrl?: string | null
+  facebookUrl?: string | null
+  youtubeUrl?: string | null
   bio: string | null
   avatarData: string | null
   cardSlug: string
@@ -69,6 +73,14 @@ export function employeeContact(
     personalEmail: fields.personalEmail ? employee.personalEmail : null,
     website: fields.website ? (employee.website ?? company.website) : null,
     linkedinUrl: fields.linkedin ? employee.linkedinUrl : null,
+    social: fields.social
+      ? {
+          x: employee.xUrl ?? null,
+          instagram: employee.instagramUrl ?? null,
+          facebook: employee.facebookUrl ?? null,
+          youtube: employee.youtubeUrl ?? null,
+        }
+      : null,
     address:
       fields.address && loc
         ? {
@@ -108,6 +120,7 @@ export function downloadableVCard(
   return buildVCard(employeeContact(employee, company), {
     includePhoto: true,
     includeNote: true,
+    includeSocial: true,
   })
 }
 

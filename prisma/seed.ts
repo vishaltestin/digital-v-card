@@ -2,11 +2,12 @@
  * Idempotent demo seed. Safe to run repeatedly: users, company, offices,
  * departments and employees are upserted on natural keys; QR tokens and card
  * slugs are kept once created; scan events for the demo company are rebuilt
- * deterministically for the trailing 30 days.
+ * deterministically for the trailing 90 days.
  *
  *   npm run db:seed
  */
 import "dotenv/config"
+import path from "node:path"
 
 import bcrypt from "bcryptjs"
 import sharp from "sharp"
@@ -24,30 +25,39 @@ import { DEFAULT_CARD_FIELDS, DEFAULT_QR } from "@/lib/validation/company"
 export const DEMO_PASSWORD = "Cardline2026!"
 export const DEMO_USERS = [
   {
-    email: "admin@meridian.demo",
+    email: "admin@digitalfueled.demo",
     name: "Aarav Malhotra",
     role: "ADMIN" as const,
   },
   {
-    email: "hr@meridian.demo",
+    email: "hr@digitalfueled.demo",
     name: "Kavya Menon",
     role: "HR_MANAGER" as const,
   },
   {
-    email: "viewer@meridian.demo",
+    email: "viewer@digitalfueled.demo",
     name: "Rohan Batra",
     role: "VIEWER" as const,
   },
 ]
 
 const COMPANY = {
-  slug: "meridian",
-  name: "Meridian Systems",
+  slug: "digitalfueled",
+  name: "Digital Fueled",
   industry: "Technology",
-  website: "https://meridian.example.com",
-  supportEmail: "people@meridian.example.com",
+  website: "https://digitalfueled.example.com",
+  supportEmail: "people@digitalfueled.example.com",
   supportPhone: "+91 11 4710 2200",
-  accentColor: "#2563EB",
+  accentColor: "#00339C",
+}
+
+const EMAIL_DOMAIN = "digitalfueled.example.com"
+
+/** Earlier builds seeded "Meridian Systems"; renamed in place to keep IDs and card links. */
+const LEGACY = {
+  slug: "meridian",
+  emailDomain: "meridian.example.com",
+  userDomain: "meridian.demo",
 }
 
 const LOCATIONS = [
@@ -104,6 +114,9 @@ type SeedEmployee = {
   work?: string
   personal?: string
   linkedin?: string
+  x?: string
+  instagram?: string
+  youtube?: string
   bio?: string
   head?: boolean
   inactive?: boolean
@@ -119,7 +132,8 @@ const EMPLOYEES: SeedEmployee[] = [
     mobile: "98110 40021",
     work: "11 4710 2201",
     linkedin: "https://www.linkedin.com/in/ishitarao",
-    bio: "Founded Meridian in 2017. Previously led payments infrastructure at a large fintech.",
+    x: "https://x.com/ishitarao",
+    bio: "Founded Digital Fueled in 2017. Previously led payments infrastructure at a large fintech.",
     head: true,
   },
   {
@@ -142,6 +156,9 @@ const EMPLOYEES: SeedEmployee[] = [
     mobile: "99001 23456",
     work: "80 4170 9910",
     linkedin: "https://www.linkedin.com/in/ananyaiyer",
+    x: "https://x.com/ananyaiyer",
+    instagram: "https://instagram.com/ananya.builds",
+    youtube: "https://youtube.com/@ananyaiyer",
     head: true,
   },
   {
@@ -295,19 +312,75 @@ async function avatarFor(
 }
 
 async function companyLogo(): Promise<string> {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-    <rect width="256" height="256" rx="48" fill="#111111"/>
-    <path d="M64 184V72l64 64 64-64v112" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>
-  </svg>`
-  const png = await sharp(Buffer.from(svg)).png().toBuffer()
+  // The Digital Fueled mark, centred on a white tile so it reads on any card.
+  const mark = await sharp(
+    path.join(process.cwd(), "public", "brand", "df-mark.png")
+  )
+    .resize(200, 200, { fit: "contain", background: "#FFFFFF00" })
+    .toBuffer()
+  const png = await sharp({
+    create: { width: 256, height: 256, channels: 4, background: "#FFFFFF" },
+  })
+    .composite([{ input: mark, gravity: "center" }])
+    .png()
+    .toBuffer()
   return `data:image/png;base64,${png.toString("base64")}`
 }
 
+/**
+ * Moves a database seeded by an earlier build (Meridian Systems) over to the
+ * Digital Fueled demo without losing employees, QR tokens, card slugs or
+ * scan history. Safe to run repeatedly; does nothing once migrated.
+ */
+async function migrateLegacyDemo() {
+  const legacy = await prisma.company.findUnique({
+    where: { slug: LEGACY.slug },
+  })
+  if (!legacy) return
+  const current = await prisma.company.findUnique({
+    where: { slug: COMPANY.slug },
+  })
+  if (current) return
+  await prisma.company.update({
+    where: { id: legacy.id },
+    data: { slug: COMPANY.slug },
+  })
+  const employees = await prisma.employee.findMany({
+    where: {
+      companyId: legacy.id,
+      workEmail: { endsWith: `@${LEGACY.emailDomain}` },
+    },
+    select: { id: true, workEmail: true },
+  })
+  for (const e of employees) {
+    await prisma.employee.update({
+      where: { id: e.id },
+      data: {
+        workEmail: e.workEmail.replace(
+          `@${LEGACY.emailDomain}`,
+          `@${EMAIL_DOMAIN}`
+        ),
+      },
+    })
+  }
+  for (const u of DEMO_USERS) {
+    const oldEmail = u.email.replace(/@.*/, `@${LEGACY.userDomain}`)
+    const old = await prisma.user.findUnique({ where: { email: oldEmail } })
+    const taken = await prisma.user.findUnique({ where: { email: u.email } })
+    if (old && !taken)
+      await prisma.user.update({
+        where: { id: old.id },
+        data: { email: u.email },
+      })
+  }
+}
+
 function emailFor(first: string, last: string) {
-  return `${first}.${last}@meridian.example.com`.toLowerCase()
+  return `${first}.${last}@${EMAIL_DOMAIN}`.toLowerCase()
 }
 
 export async function seed() {
+  await migrateLegacyDemo()
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12)
   const users = []
   for (const u of DEMO_USERS) {
@@ -389,6 +462,10 @@ export async function seed() {
       workNumber: e.work ?? null,
       website: null,
       linkedinUrl: e.linkedin ?? null,
+      xUrl: e.x ?? null,
+      instagramUrl: e.instagram ?? null,
+      facebookUrl: null,
+      youtubeUrl: e.youtube ?? null,
       bio: e.bio ?? null,
       avatarData: await avatarFor(e.first, e.last, i),
       isActive: !e.inactive,
@@ -441,7 +518,7 @@ export async function seed() {
     })
   }
 
-  // 30 days of scan events, rebuilt deterministically.
+  // 90 days of scan events, rebuilt deterministically.
   await prisma.scanEvent.deleteMany({ where: { companyId: company.id } })
   const rand = prng(20261127)
   const devices: DeviceKind[] = [
@@ -465,11 +542,11 @@ export async function seed() {
     device: DeviceKind
     createdAt: Date
   }> = []
-  for (let day = 29; day >= 0; day--) {
+  for (let day = 89; day >= 0; day--) {
     const date = new Date(today.getTime() - day * 86_400_000)
     const weekday = date.getDay()
     const base = weekday === 0 || weekday === 6 ? 4 : 11
-    const trend = Math.round((29 - day) * 0.35)
+    const trend = Math.max(0, Math.round((89 - day) * 0.12) - 4)
     const views = base + trend + Math.floor(rand() * 8)
     for (let v = 0; v < views; v++) {
       const idx = Math.floor(Math.pow(rand(), 1.6) * EMPLOYEES.length)
@@ -480,7 +557,9 @@ export async function seed() {
           Math.floor(rand() * 3_600_000)
       )
       if (at > new Date()) continue
-      const channel: ScanChannel = rand() < 0.82 ? "QR" : "LINK"
+      const roll = rand()
+      const channel: ScanChannel =
+        roll < 0.7 ? "QR" : roll < 0.84 ? "NFC" : "LINK"
       const device = devices[Math.floor(rand() * devices.length)]
       events.push({
         companyId: company.id,

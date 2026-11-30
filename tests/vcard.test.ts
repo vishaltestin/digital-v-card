@@ -42,13 +42,13 @@ import { DEFAULT_CARD_FIELDS } from "@/lib/validation/company"
 const contact: VCardContact = {
   firstName: "Ananya",
   lastName: "Iyer",
-  organization: "Meridian Systems",
+  organization: "Digital Fueled",
   department: "Engineering",
   title: "VP Engineering",
   mobilePhone: "+91 99001 23456",
   workPhone: "+91 80 4170 9910",
-  workEmail: "ananya.iyer@meridian.example.com",
-  website: "https://meridian.example.com",
+  workEmail: "ananya.iyer@digitalfueled.in",
+  website: "https://digitalfueled.in",
   address: {
     street: "WeWork Galaxy, 43 Residency Road",
     city: "Bengaluru",
@@ -62,7 +62,7 @@ const employee: CardEmployee = {
   firstName: "Ananya",
   lastName: "Iyer",
   designation: "VP Engineering",
-  workEmail: "ananya.iyer@meridian.example.com",
+  workEmail: "ananya.iyer@digitalfueled.in",
   personalEmail: "ananya@gmail.com",
   mobileCountryCode: "+91",
   mobileNumber: "99001 23456",
@@ -84,8 +84,8 @@ const employee: CardEmployee = {
   },
 }
 const company = {
-  name: "Meridian Systems",
-  website: "https://meridian.example.com",
+  name: "Digital Fueled",
+  website: "https://digitalfueled.in",
   cardFields: DEFAULT_CARD_FIELDS,
 }
 
@@ -123,7 +123,7 @@ describe("vCard 3.0 structure (RFC 2426)", () => {
   })
 
   test("ORG carries company and department as structured components", () => {
-    assert.match(card, /\r\nORG:Meridian Systems;Engineering\r\n/)
+    assert.match(card, /\r\nORG:Digital Fueled;Engineering\r\n/)
     assert.match(card, /\r\nTITLE:VP Engineering\r\n/)
   })
 
@@ -135,9 +135,9 @@ describe("vCard 3.0 structure (RFC 2426)", () => {
   test("email, url and work address use the iOS/Android-friendly types", () => {
     assert.match(
       card,
-      /\r\nEMAIL;TYPE=WORK,INTERNET:ananya\.iyer@meridian\.example\.com\r\n/
+      /\r\nEMAIL;TYPE=WORK,INTERNET:ananya\.iyer@digitalfueled\.in\r\n/
     )
-    assert.match(card, /\r\nURL:https:\/\/meridian\.example\.com\r\n/)
+    assert.match(card, /\r\nURL:https:\/\/digitalfueled\.in\r\n/)
     const adr = parseVCardLines(card).find((l) => l.name === "ADR")
     assert.ok(adr)
     assert.deepEqual(adr.params, ["TYPE=WORK"])

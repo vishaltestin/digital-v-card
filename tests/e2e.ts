@@ -16,6 +16,7 @@ import { after, before, describe, test } from "node:test"
 import JSZip from "jszip"
 import sharp from "sharp"
 
+import { CARD_TEMPLATE_IDS } from "@/lib/card-templates"
 import { prisma } from "@/lib/db"
 
 import { DEMO_PASSWORD, DEMO_USERS, seed } from "../prisma/seed"
@@ -108,12 +109,12 @@ describe("e2e", () => {
       where: { key: { startsWith: "signin:" } },
     })
     const company = await prisma.company.findUniqueOrThrow({
-      where: { slug: "meridian" },
+      where: { slug: "digitalfueled" },
     })
     const emp = await prisma.employee.findFirstOrThrow({
       where: {
         companyId: company.id,
-        workEmail: "ananya.iyer@meridian.example.com",
+        workEmail: "ananya.iyer@digitalfueled.example.com",
       },
     })
     slug = emp.cardSlug
@@ -196,7 +197,7 @@ describe("e2e", () => {
     const res = await admin.fetch("/dashboard")
     assert.equal(res.status, 200)
     const html = await res.text()
-    assert.match(html, /Meridian Systems/)
+    assert.match(html, /Digital Fueled/)
     assert.match(html, /Total employees/i)
   })
 
@@ -273,8 +274,25 @@ describe("e2e", () => {
     assert.match(html, /Save contact/)
     assert.ok(html.includes(`/api/cards/${slug}/vcard.vcf?src=qr`))
     assert.match(html, /href="tel:\+91/)
-    assert.match(html, /href="mailto:ananya\.iyer@meridian\.example\.com"/)
+    assert.match(html, /href="mailto:ananya\.iyer@digitalfueled\.example\.com"/)
     assert.match(html, /href="https:\/\/wa\.me\/91\d+"/)
+  })
+
+  test("every card design renders and previews are not counted", async () => {
+    const baseline = await prisma.scanEvent.count({ where: { employeeId } })
+    for (const design of CARD_TEMPLATE_IDS) {
+      const res = await fetch(`${BASE}/c/${slug}?design=${design}`)
+      assert.equal(res.status, 200, design)
+      const html = await res.text()
+      assert.ok(html.includes(`data-card-template="${design}"`), design)
+      assert.match(html, /Save contact/)
+      assert.match(html, /href="https:\/\/wa\.me\/91\d+"/)
+    }
+    await new Promise((r) => setTimeout(r, 300))
+    assert.equal(
+      await prisma.scanEvent.count({ where: { employeeId } }),
+      baseline
+    )
   })
 
   test("Save Contact downloads a vCard 3.0 attachment", async () => {

@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 
 import { PageHeader } from "@/components/dashboard/page-header"
 import { prisma } from "@/lib/db"
-import { appUrl } from "@/lib/env"
+import { cardBaseUrl } from "@/lib/env"
 import { listEmployees } from "@/lib/services/employees"
 import { requireWorkspace } from "@/lib/session"
 
@@ -60,7 +60,7 @@ export default async function EmployeesPage({
             logoData: ws.company.logoData,
             qrDefaults: ws.company.qrDefaults,
           }}
-          baseUrl={appUrl()}
+          baseUrl={cardBaseUrl(ws.company)}
           permissions={{
             write: ws.can("employee:write"),
             import: ws.can("employee:import"),

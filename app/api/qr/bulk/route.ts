@@ -1,4 +1,4 @@
-import { appUrl } from "@/lib/env"
+import { cardBaseUrl } from "@/lib/env"
 import { attachment, errorResponse } from "@/lib/http"
 import { rateLimit } from "@/lib/rate-limit"
 import { buildQrZip, qrOptionsFromParams } from "@/lib/services/qr-assets"
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       departmentId,
       format,
       options,
-      baseUrl: appUrl(),
+      baseUrl: cardBaseUrl(actor.workspace.company),
       includeInactive: url.searchParams.get("inactive") === "1",
     })
     if (zip.count === 0) {

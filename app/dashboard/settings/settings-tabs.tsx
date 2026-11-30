@@ -4,6 +4,7 @@ import { useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { CardTemplateId } from "@/lib/card-templates"
 import type { Role } from "@/lib/rbac"
 import type {
   BrandingSettingsInput,
@@ -11,11 +12,20 @@ import type {
 } from "@/lib/validation/company"
 
 import { BrandingForm } from "./branding-form"
+import { DesignPanel } from "./design-panel"
+import { DomainPanel, type DomainState } from "./domain-panel"
 import { LocationsPanel, type LocationItem } from "./locations-panel"
 import { TeamPanel, type InvitationItem, type MemberItem } from "./team-panel"
 import { TemplateForm } from "./template-form"
 
-const TABS = ["general", "locations", "template", "team"] as const
+const TABS = [
+  "general",
+  "locations",
+  "design",
+  "template",
+  "domain",
+  "team",
+] as const
 type Tab = (typeof TABS)[number]
 
 export function SettingsTabs(props: {
@@ -24,9 +34,14 @@ export function SettingsTabs(props: {
   canManageTeam: boolean
   currentUserId: string
   baseUrl: string
+  appBaseUrl: string
+  appHost: string
+  domain: DomainState
+  sampleSlug: string | null
   company: { slug: string; logoData: string | null; accentColor: string }
   branding: BrandingSettingsInput
   template: CardTemplateInput
+  design: { current: CardTemplateId; overrides: number }
   locations: LocationItem[]
   members: Array<MemberItem & { role: Role }>
   invitations: InvitationItem[]
@@ -56,8 +71,17 @@ export function SettingsTabs(props: {
             {props.locations.length}
           </span>
         </TabsTrigger>
+        <TabsTrigger value="design" className="flex-none px-3">
+          Card design
+        </TabsTrigger>
         <TabsTrigger value="template" className="flex-none px-3">
           QR template &amp; fields
+        </TabsTrigger>
+        <TabsTrigger value="domain" className="flex-none px-3">
+          Domain
+          {props.domain.verifiedAt ? (
+            <span className="ml-1 size-1.5 rounded-full bg-success" />
+          ) : null}
         </TabsTrigger>
         <TabsTrigger value="team" className="flex-none px-3">
           Team{" "}
@@ -76,6 +100,22 @@ export function SettingsTabs(props: {
       <TabsContent value="locations">
         <LocationsPanel locations={props.locations} canEdit={props.canEdit} />
       </TabsContent>
+      <TabsContent value="design">
+        <DesignPanel
+          current={props.design.current}
+          overrides={props.design.overrides}
+          canEdit={props.canEdit}
+          company={{
+            name: props.branding.name,
+            logoData: props.company.logoData,
+            accentColor: props.branding.accentColor,
+            website: props.branding.website,
+          }}
+          cardFields={props.template.cardFields}
+          baseUrl={props.baseUrl}
+          sampleSlug={props.sampleSlug}
+        />
+      </TabsContent>
       <TabsContent value="template">
         <TemplateForm
           defaults={props.template}
@@ -86,13 +126,21 @@ export function SettingsTabs(props: {
           baseUrl={props.baseUrl}
         />
       </TabsContent>
+      <TabsContent value="domain">
+        <DomainPanel
+          state={props.domain}
+          appHost={props.appHost}
+          sampleSlug={props.sampleSlug}
+          canEdit={props.canEdit}
+        />
+      </TabsContent>
       <TabsContent value="team">
         <TeamPanel
           members={props.members}
           invitations={props.invitations}
           canManage={props.canManageTeam}
           currentUserId={props.currentUserId}
-          baseUrl={props.baseUrl}
+          baseUrl={props.appBaseUrl}
         />
       </TabsContent>
     </Tabs>

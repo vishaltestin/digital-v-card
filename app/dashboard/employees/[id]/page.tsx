@@ -2,11 +2,13 @@ import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { PageHeader } from "@/components/dashboard/page-header"
+import { CardLinks } from "@/components/card/card-links"
+import { SocialIcon, type SocialKind } from "@/components/card/social-icon"
 import { QrStudio } from "@/components/qr/qr-studio"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { prisma } from "@/lib/db"
-import { appUrl } from "@/lib/env"
+import { cardBaseUrl } from "@/lib/env"
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format"
 import { employeeScanStats } from "@/lib/services/analytics"
 import { getEmployee } from "@/lib/services/employees"
@@ -80,6 +82,14 @@ export default async function EmployeePage({
   const work = composePhone(employee.workCountryCode, employee.workNumber)
   const loc = employee.officeLocation
   const now = new Date()
+  const base = cardBaseUrl(ws.company)
+  const socials: Array<[SocialKind, string, string | null]> = [
+    ["linkedin", "LinkedIn", employee.linkedinUrl],
+    ["x", "X", employee.xUrl],
+    ["instagram", "Instagram", employee.instagramUrl],
+    ["facebook", "Facebook", employee.facebookUrl],
+    ["youtube", "YouTube", employee.youtubeUrl],
+  ]
 
   return (
     <>
@@ -200,16 +210,24 @@ export default async function EmployeePage({
                   </a>
                 ) : null}
               </Row>
-              <Row label="LinkedIn" mono>
-                {employee.linkedinUrl ? (
-                  <a
-                    href={employee.linkedinUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:underline"
-                  >
-                    {employee.linkedinUrl}
-                  </a>
+              <Row label="Social">
+                {socials.some(([, , url]) => url) ? (
+                  <span className="flex flex-wrap gap-1.5">
+                    {socials
+                      .filter(([, , url]) => url)
+                      .map(([kind, label, url]) => (
+                        <a
+                          key={kind}
+                          href={url as string}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-xs hover:bg-subtle"
+                        >
+                          <SocialIcon kind={kind} className="size-3.5" />
+                          {label}
+                        </a>
+                      ))}
+                  </span>
                 ) : null}
               </Row>
               <Row label="Bio">{employee.bio}</Row>
@@ -230,12 +248,34 @@ export default async function EmployeePage({
                 "Last activity",
                 stats.lastEventAt ? relativeTime(stats.lastEventAt, now) : "—",
               ],
+              ["Scans via QR", formatNumber(stats.channels.qr)],
+              ["Scans via NFC", formatNumber(stats.channels.nfc)],
+              ["Scans via link", formatNumber(stats.channels.link)],
             ].map(([label, value]) => (
-              <div key={label} className="bg-background px-4 py-3">
-                <p className="text-xs text-muted-foreground">{label}</p>
-                <p className="mt-1 font-mono text-lg tabular-nums">{value}</p>
+              <div key={label} className="bg-card px-4 py-3">
+                <p className="text-2xs tracking-[0.06em] text-muted-foreground uppercase">
+                  {label}
+                </p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums">
+                  {value}
+                </p>
               </div>
             ))}
+          </section>
+
+          <section className="rounded-lg border bg-card">
+            <div className="border-b px-4 py-3">
+              <h2 className="text-sm font-semibold">Share & NFC</h2>
+              <p className="text-xs text-muted-foreground">
+                Links for email signatures, WhatsApp and NFC business cards.
+              </p>
+            </div>
+            <CardLinks
+              cardUrl={`${base}/c/${employee.cardSlug}`}
+              shortUrl={`${base}/${employee.cardSlug}`}
+              nfcUrl={`${base}/c/${employee.cardSlug}?src=nfc`}
+              disabled={!employee.isActive}
+            />
           </section>
 
           <section className="rounded-lg border">
@@ -271,7 +311,7 @@ export default async function EmployeePage({
                 logoData: ws.company.logoData,
                 qrDefaults: ws.company.qrDefaults,
               }}
-              baseUrl={appUrl()}
+              baseUrl={cardBaseUrl(ws.company)}
             />
           </div>
         </section>

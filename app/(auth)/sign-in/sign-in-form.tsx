@@ -1,10 +1,17 @@
 "use client"
 
 import { useTransition } from "react"
+import Link from "next/link"
 import { Loader2Icon } from "lucide-react"
 
+import {
+  AuthField,
+  AuthInput,
+  PasswordInput,
+} from "@/components/auth/auth-field"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Form,
   FormControl,
@@ -13,16 +20,21 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
 import { useZodForm } from "@/hooks/use-zod-form"
 import { signInSchema } from "@/lib/validation/auth"
 
 import { signInAction } from "../actions"
 
-export function SignInForm({ next }: { next?: string }) {
+export function SignInForm({
+  next,
+  defaultEmail,
+}: {
+  next?: string
+  defaultEmail?: string
+}) {
   const [pending, startTransition] = useTransition()
   const form = useZodForm(signInSchema, {
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: defaultEmail ?? "", password: "", remember: true },
   })
 
   const onSubmit = form.handleSubmit((values) => {
@@ -46,16 +58,17 @@ export function SignInForm({ next }: { next?: string }) {
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Work email</FormLabel>
-              <FormControl>
-                <Input
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                  {...field}
-                />
-              </FormControl>
+            <FormItem className="gap-1.5">
+              <AuthField label="Email">
+                <FormControl>
+                  <AuthInput
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    {...field}
+                  />
+                </FormControl>
+              </AuthField>
               <FormMessage />
             </FormItem>
           )}
@@ -64,22 +77,51 @@ export function SignInForm({ next }: { next?: string }) {
           control={form.control}
           name="password"
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Password</FormLabel>
-              <FormControl>
-                <Input
-                  type="password"
-                  autoComplete="current-password"
-                  {...field}
-                />
-              </FormControl>
+            <FormItem className="gap-1.5">
+              <AuthField label="Password">
+                <FormControl>
+                  <PasswordInput autoComplete="current-password" {...field} />
+                </FormControl>
+              </AuthField>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" disabled={pending} className="mt-2">
+        <div className="-mt-1 flex items-center justify-between gap-4">
+          <FormField
+            control={form.control}
+            name="remember"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-center gap-2">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value ?? false}
+                    onCheckedChange={(v) => field.onChange(v === true)}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                    ref={field.ref}
+                  />
+                </FormControl>
+                <FormLabel className="cursor-pointer text-[15px] font-normal text-foreground">
+                  Remember me
+                </FormLabel>
+              </FormItem>
+            )}
+          />
+          <Link
+            href="/forgot-password"
+            className="rounded-sm text-[15px] font-medium underline underline-offset-4 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Forgot Password?
+          </Link>
+        </div>
+        <Button
+          type="submit"
+          disabled={pending}
+          className="mt-2 h-12 rounded-lg text-[15px] font-semibold"
+        >
           {pending ? <Loader2Icon className="animate-spin" /> : null}
-          Sign in
+          Login
         </Button>
       </form>
     </Form>

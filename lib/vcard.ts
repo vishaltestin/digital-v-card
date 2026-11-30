@@ -36,12 +36,25 @@ export type VCardContact = {
   personalEmail?: string | null
   website?: string | null
   linkedinUrl?: string | null
+  /** Social profile URLs keyed by network (x, instagram, facebook, youtube). */
+  social?: Partial<Record<SocialNetwork, string | null>> | null
   address?: VCardAddress | null
   note?: string | null
   photo?: VCardPhoto | null
 }
 
+export type SocialNetwork = "x" | "instagram" | "facebook" | "youtube"
+
+const SOCIAL_TYPES: Record<SocialNetwork, string> = {
+  x: "twitter",
+  instagram: "instagram",
+  facebook: "facebook",
+  youtube: "youtube",
+}
+
 export type VCardOptions = {
+  /** Include X-SOCIALPROFILE lines (downloadable .vcf only, keeps QR small). */
+  includeSocial?: boolean
   /** Include PHOTO (base64). Never used for QR payloads. */
   includePhoto?: boolean
   /** Include NOTE (bio). */
@@ -165,6 +178,13 @@ export function buildVCard(
   if (has(contact.linkedinUrl)) {
     const linkedin = cleanRaw(contact.linkedinUrl)
     lines.push(`URL;TYPE=LinkedIn:${linkedin}`)
+  }
+  if (options.includeSocial && contact.social) {
+    for (const key of Object.keys(SOCIAL_TYPES) as SocialNetwork[]) {
+      const url = contact.social[key]
+      if (has(url))
+        lines.push(`X-SOCIALPROFILE;TYPE=${SOCIAL_TYPES[key]}:${cleanRaw(url)}`)
+    }
   }
 
   const adr = contact.address

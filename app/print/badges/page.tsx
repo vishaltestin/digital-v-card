@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 
 import { readableText, safeHex } from "@/lib/color"
 import { prisma } from "@/lib/db"
-import { appUrl } from "@/lib/env"
+import { cardBaseUrl } from "@/lib/env"
 import {
   employeeInclude,
   type EmployeeWithRelations,
@@ -102,7 +102,12 @@ export default async function PrintBadgesPage({
             }}
           >
             {page.map((e) => {
-              const svg = employeeQrSvg(e, company, options, appUrl())
+              const svg = employeeQrSvg(
+                e,
+                company,
+                options,
+                cardBaseUrl(company)
+              )
               const name = `${e.firstName} ${e.lastName}`
               return layout === "badge" ? (
                 <div

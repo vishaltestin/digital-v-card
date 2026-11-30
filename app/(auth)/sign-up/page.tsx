@@ -3,6 +3,7 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 
 import { auth } from "@/auth"
+import { AUTH_LINK, AuthHeading } from "@/components/auth/auth-heading"
 
 import { SignUpForm } from "./sign-up-form"
 
@@ -11,26 +12,27 @@ export const metadata: Metadata = { title: "Create account" }
 export default async function SignUpPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>
+  searchParams: Promise<{ next?: string; email?: string }>
 }) {
-  const { next } = await searchParams
+  const { next, email } = await searchParams
   const session = await auth()
   if (session?.user) redirect("/dashboard")
   return (
     <div>
-      <h1 className="text-xl font-semibold tracking-tight">
-        Create your account
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Already have one?{" "}
+      <AuthHeading
+        title="Create Account"
+        subtitle="Set up digital business cards for your whole team"
+      />
+      <SignUpForm next={next} defaultEmail={email?.slice(0, 191)} />
+      <p className="mt-6 text-center text-[15px] text-foreground">
+        Already have an account?{" "}
         <Link
           href={next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}
-          className="text-foreground underline underline-offset-4"
+          className={AUTH_LINK}
         >
-          Sign in
+          Sign In
         </Link>
       </p>
-      <SignUpForm next={next} />
     </div>
   )
 }

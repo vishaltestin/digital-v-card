@@ -18,16 +18,30 @@ enum MemberRole {
 }
 
 model User {
-  id           String       @id @default(cuid())
-  name         String       @db.VarChar(120)
-  email        String       @unique @db.VarChar(191)
-  passwordHash String       @db.VarChar(191)
-  image        String?      @db.VarChar(500)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id           String               @id @default(cuid())
+  name         String               @db.VarChar(120)
+  email        String               @unique @db.VarChar(191)
+  passwordHash String               @db.VarChar(191)
+  image        String?              @db.VarChar(500)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
   memberships  Membership[]
-  invitations  Invitation[] @relation("InvitedBy")
+  invitations  Invitation[]         @relation("InvitedBy")
   auditLogs    AuditLog[]
+  resetTokens  PasswordResetToken[]
+}
+
+/// One-time password reset links. Only the SHA-256 of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Membership {
@@ -64,30 +78,37 @@ model Invitation {
 // ─── Tenant workspace ───────────────────────────────────────────────────────
 
 model Company {
-  id           String           @id @default(cuid())
-  name         String           @db.VarChar(120)
-  slug         String           @unique @db.VarChar(64)
-  industry     String           @db.VarChar(80)
-  logoData     String?          @db.MediumText
-  website      String?          @db.VarChar(255)
-  supportEmail String?          @db.VarChar(191)
-  supportPhone String?          @db.VarChar(40)
-  accentColor  String           @default("#2563EB") @db.VarChar(7)
+  id                     String           @id @default(cuid())
+  name                   String           @db.VarChar(120)
+  slug                   String           @unique @db.VarChar(64)
+  industry               String           @db.VarChar(80)
+  logoData               String?          @db.MediumText
+  website                String?          @db.VarChar(255)
+  supportEmail           String?          @db.VarChar(191)
+  supportPhone           String?          @db.VarChar(40)
+  accentColor            String           @default("#2563EB") @db.VarChar(7)
+  /// Hostname that serves this company's card pages, e.g. cards.acme.com
+  customDomain           String?          @unique @db.VarChar(191)
+  /// Value expected in the `_digitalfueled.<domain>` TXT record
+  customDomainToken      String?          @db.VarChar(64)
+  customDomainVerifiedAt DateTime?
   /// { mode, fgColor, bgColor, showLogo }
-  qrDefaults   Json
+  qrDefaults             Json
   /// { personalEmail, workPhone, address, website, linkedin, bio, photo }
-  cardFields   Json
-  onboardedAt  DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
-  memberships  Membership[]
-  invitations  Invitation[]
-  locations    OfficeLocation[]
-  departments  Department[]
-  employees    Employee[]
-  scanEvents   ScanEvent[]
-  auditLogs    AuditLog[]
-  sequences    NumberSequence[]
+  cardFields             Json
+  /// Default digital card design (see lib/card-templates.ts).
+  cardTemplate           String           @default("classic") @db.VarChar(32)
+  onboardedAt            DateTime?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  memberships            Membership[]
+  invitations            Invitation[]
+  locations              OfficeLocation[]
+  departments            Department[]
+  employees              Employee[]
+  scanEvents             ScanEvent[]
+  auditLogs              AuditLog[]
+  sequences              NumberSequence[]
 }
 
 model OfficeLocation {
@@ -144,6 +165,12 @@ model Employee {
   designation       String          @db.VarChar(120)
   website           String?         @db.VarChar(255)
   linkedinUrl       String?         @db.VarChar(255)
+  xUrl              String?         @db.VarChar(255)
+  instagramUrl      String?         @db.VarChar(255)
+  facebookUrl       String?         @db.VarChar(255)
+  youtubeUrl        String?         @db.VarChar(255)
+  /// Per-employee card design override; null uses the company default.
+  cardTemplate      String?         @db.VarChar(32)
   avatarData        String?         @db.MediumText
   bio               String?         @db.Text
   isActive          Boolean         @default(true)
@@ -176,6 +203,7 @@ enum ScanKind {
 enum ScanChannel {
   QR
   LINK
+  NFC
 }
 
 enum DeviceKind {

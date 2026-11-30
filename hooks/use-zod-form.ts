@@ -10,7 +10,10 @@ import type { z } from "zod"
  */
 export function useZodForm<TSchema extends z.ZodType<FieldValues, FieldValues>>(
   schema: TSchema,
-  props?: Omit<UseFormProps<z.input<TSchema>, unknown, z.output<TSchema>>, "resolver">
+  props?: Omit<
+    UseFormProps<z.input<TSchema>, unknown, z.output<TSchema>>,
+    "resolver"
+  >
 ) {
   return useForm<z.input<TSchema>, unknown, z.output<TSchema>>({
     mode: "onTouched",

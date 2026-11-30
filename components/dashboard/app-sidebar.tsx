@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTransition } from "react"
 import {
+  BarChart3Icon,
   BuildingIcon,
   CheckIcon,
   ChevronsUpDownIcon,
@@ -116,6 +117,7 @@ export function AppSidebar({
       count: counts.employees,
     },
     { href: "/dashboard/qr", label: "QR & Print", icon: PrinterIcon },
+    { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3Icon },
   ]
   const workspace = [
     { href: "/dashboard/settings", label: "Settings", icon: SettingsIcon },

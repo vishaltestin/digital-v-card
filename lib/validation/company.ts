@@ -1,3 +1,4 @@
+import { CARD_TEMPLATE_IDS } from "@/lib/card-templates"
 import { z } from "zod"
 
 import {
@@ -122,6 +123,8 @@ export const cardFieldsSchema = z.object({
   address: z.boolean(),
   website: z.boolean(),
   linkedin: z.boolean(),
+  social: z.boolean(),
+  map: z.boolean(),
   bio: z.boolean(),
   photo: z.boolean(),
 })
@@ -133,6 +136,8 @@ export const DEFAULT_CARD_FIELDS: CardFields = {
   address: true,
   website: true,
   linkedin: true,
+  social: true,
+  map: true,
   bio: true,
   photo: true,
 }
@@ -152,6 +157,14 @@ export const CARD_FIELD_LABELS: Record<
   },
   website: { label: "Website", hint: "URL — employee website or company site" },
   linkedin: { label: "LinkedIn", hint: "URL;TYPE=LinkedIn" },
+  social: {
+    label: "Social profiles",
+    hint: "X, Instagram, Facebook, YouTube — card page and .vcf X-SOCIALPROFILE",
+  },
+  map: {
+    label: "Google Maps",
+    hint: "Embedded office map with a Directions button on the card page",
+  },
   bio: {
     label: "Short bio",
     hint: "Card page and .vcf NOTE only — never in the QR",
@@ -178,4 +191,44 @@ export function parseCardFields(value: unknown): CardFields {
   return parsed.success
     ? { ...DEFAULT_CARD_FIELDS, ...parsed.data }
     : DEFAULT_CARD_FIELDS
+}
+
+// ─── Card design ────────────────────────────────────────────────────────────
+
+export const cardDesignSchema = z.object({
+  template: z.enum(CARD_TEMPLATE_IDS, { message: "Pick a card design" }),
+  /** Clear per-employee overrides so everyone uses the new design. */
+  applyToAll: z.boolean().default(false),
+})
+export type CardDesignInput = z.input<typeof cardDesignSchema>
+
+// ─── Custom domain ──────────────────────────────────────────────────────────
+
+export const customDomainSchema = z.object({
+  domain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .transform((v) =>
+      v
+        .replace(/^https?:\/\//, "")
+        .replace(/\/.*$/, "")
+        .replace(/\.$/, "")
+    )
+    .pipe(
+      z
+        .string()
+        .min(4, "Enter a domain like cards.yourcompany.com")
+        .max(191)
+        .regex(
+          /^(?=.{4,191}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+          "Enter a domain like cards.yourcompany.com"
+        )
+    ),
+})
+export type CustomDomainInput = z.input<typeof customDomainSchema>
+
+/** TXT record host and value a company must publish to prove ownership. */
+export function domainVerificationRecord(domain: string, token: string) {
+  return { host: `_digitalfueled.${domain}`, value: `df-verify=${token}` }
 }

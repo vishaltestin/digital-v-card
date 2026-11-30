@@ -46,6 +46,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   qr: "QR & Print",
   settings: "Settings",
   audit: "Audit log",
+  analytics: "Analytics",
 }
 
 /** Route-derived breadcrumb for the sticky top bar. */

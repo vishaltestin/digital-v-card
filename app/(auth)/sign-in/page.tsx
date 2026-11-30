@@ -1,8 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { redirect } from "next/navigation"
+import { CircleCheckIcon } from "lucide-react"
 
 import { auth } from "@/auth"
+import { AUTH_LINK, AuthHeading } from "@/components/auth/auth-heading"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 
 import { SignInForm } from "./sign-in-form"
 
@@ -11,9 +14,9 @@ export const metadata: Metadata = { title: "Sign in" }
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>
+  searchParams: Promise<{ next?: string; reset?: string; email?: string }>
 }) {
-  const { next } = await searchParams
+  const { next, reset, email } = await searchParams
   const session = await auth()
   if (session?.user)
     redirect(
@@ -21,19 +24,28 @@ export default async function SignInPage({
     )
   return (
     <div>
-      <h1 className="text-xl font-semibold tracking-tight">
-        Sign in to Digital Fueled
-      </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        No account yet?{" "}
+      <AuthHeading
+        title="Welcome Back"
+        subtitle="Sign in to manage your team's digital cards"
+      />
+      {reset === "1" ? (
+        <Alert className="mt-6 border-success-border bg-success-subtle">
+          <CircleCheckIcon className="text-success" />
+          <AlertDescription className="text-foreground">
+            Password updated. Sign in with your new password.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <SignInForm next={next} defaultEmail={email?.slice(0, 191)} />
+      <p className="mt-6 text-center text-[15px] text-foreground">
+        Don&apos;t have an account?{" "}
         <Link
           href={next ? `/sign-up?next=${encodeURIComponent(next)}` : "/sign-up"}
-          className="text-foreground underline underline-offset-4"
+          className={AUTH_LINK}
         >
-          Create one
+          Sign Up
         </Link>
       </p>
-      <SignInForm next={next} />
     </div>
   )
 }

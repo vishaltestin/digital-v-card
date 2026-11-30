@@ -130,8 +130,15 @@ function toData(input: ReturnType<typeof employeeSchema.parse>) {
     officeLocationId: nullable(input.officeLocationId),
     website: nullable(input.website),
     linkedinUrl: nullable(input.linkedinUrl),
+    xUrl: nullable(input.xUrl),
+    instagramUrl: nullable(input.instagramUrl),
+    facebookUrl: nullable(input.facebookUrl),
+    youtubeUrl: nullable(input.youtubeUrl),
     avatarData: nullable(input.avatarData),
     bio: nullable(input.bio),
+    ...(input.cardTemplate !== undefined && {
+      cardTemplate: nullable(input.cardTemplate),
+    }),
     isActive: input.isActive,
   }
 }
@@ -418,6 +425,16 @@ export async function importEmployees(
       officeLocationId: officeLocationId ?? null,
       website: nullable(data.website),
       linkedinUrl: nullable(data.linkedinUrl),
+      ...(data.xUrl !== undefined && { xUrl: nullable(data.xUrl) }),
+      ...(data.instagramUrl !== undefined && {
+        instagramUrl: nullable(data.instagramUrl),
+      }),
+      ...(data.facebookUrl !== undefined && {
+        facebookUrl: nullable(data.facebookUrl),
+      }),
+      ...(data.youtubeUrl !== undefined && {
+        youtubeUrl: nullable(data.youtubeUrl),
+      }),
       bio: nullable(data.bio),
       isActive: data.isActive,
     }
@@ -506,6 +523,10 @@ export function employeesToCsv(employees: EmployeeWithRelations[]): string {
       e.officeLocation?.name,
       e.website,
       e.linkedinUrl,
+      e.xUrl,
+      e.instagramUrl,
+      e.facebookUrl,
+      e.youtubeUrl,
       e.bio,
       e.isActive ? "true" : "false",
       e.cardSlug,
@@ -532,6 +553,10 @@ export function csvTemplate(): string {
         "Headquarters",
         "https://example.com",
         "https://www.linkedin.com/in/ananya-rao",
+        "https://x.com/ananyarao",
+        "",
+        "",
+        "",
         "Designs onboarding flows.",
         "true",
       ],

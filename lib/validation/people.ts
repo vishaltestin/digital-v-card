@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { CARD_TEMPLATE_IDS } from "@/lib/card-templates"
 import {
   countryCode,
   imageDataUrl,
@@ -8,6 +9,50 @@ import {
   optionalUrl,
   phoneNumber,
 } from "./common"
+
+/** Optional https URL restricted to one social network's hostnames. */
+export function socialUrl(hosts: string[], label: string) {
+  return z.union([
+    z.literal(""),
+    z
+      .url({ protocol: /^https$/, message: "Use the full https:// URL" })
+      .max(255)
+      .refine((v) => {
+        // Checks keep running after a failed .url(), so guard the parse.
+        let host: string
+        try {
+          host = new URL(v).hostname.toLowerCase().replace(/^www\.|^m\./, "")
+        } catch {
+          return true
+        }
+        return hosts.some((h) => host === h || host.endsWith(`.${h}`))
+      }, `Must be ${label} URL`),
+  ])
+}
+
+export const SOCIAL_FIELDS = [
+  {
+    key: "linkedinUrl",
+    label: "LinkedIn",
+    placeholder: "https://www.linkedin.com/in/…",
+  },
+  { key: "xUrl", label: "X (Twitter)", placeholder: "https://x.com/…" },
+  {
+    key: "instagramUrl",
+    label: "Instagram",
+    placeholder: "https://instagram.com/…",
+  },
+  {
+    key: "facebookUrl",
+    label: "Facebook",
+    placeholder: "https://facebook.com/…",
+  },
+  {
+    key: "youtubeUrl",
+    label: "YouTube",
+    placeholder: "https://youtube.com/@…",
+  },
+] as const
 
 export const departmentSchema = z.object({
   name: z.string().trim().min(2, "Department name is required").max(80),
@@ -45,8 +90,18 @@ export const employeeSchema = z
         })
         .regex(/linkedin\.com\//i, "Must be a linkedin.com URL"),
     ]),
+    xUrl: socialUrl(["x.com", "twitter.com"], "an x.com"),
+    instagramUrl: socialUrl(["instagram.com"], "an instagram.com"),
+    facebookUrl: socialUrl(["facebook.com", "fb.com"], "a facebook.com"),
+    youtubeUrl: socialUrl(["youtube.com", "youtu.be"], "a youtube.com"),
     avatarData: imageDataUrl(300),
     bio: optionalText(500),
+    /** "" = use the company's default card design. */
+    cardTemplate: z
+      .union([z.literal(""), z.enum(CARD_TEMPLATE_IDS)], {
+        message: "Pick a card design",
+      })
+      .optional(),
     isActive: z.boolean(),
   })
   .superRefine((v, ctx) => {
@@ -89,8 +144,13 @@ export const EMPTY_EMPLOYEE: EmployeeInput = {
   officeLocationId: "",
   website: "",
   linkedinUrl: "",
+  xUrl: "",
+  instagramUrl: "",
+  facebookUrl: "",
+  youtubeUrl: "",
   avatarData: "",
   bio: "",
+  cardTemplate: "",
   isActive: true,
 }
 
@@ -110,6 +170,10 @@ export const CSV_COLUMNS = [
   "officeLocation",
   "website",
   "linkedinUrl",
+  "xUrl",
+  "instagramUrl",
+  "facebookUrl",
+  "youtubeUrl",
   "bio",
   "isActive",
 ] as const
@@ -142,6 +206,17 @@ export const csvRowSchema = z.object({
   officeLocation: optionalText(80).default(""),
   website: optionalUrl.default(""),
   linkedinUrl: optionalUrl.default(""),
+  // Optional so files made from the older template leave saved profiles untouched.
+  xUrl: socialUrl(["x.com", "twitter.com"], "an x.com").optional(),
+  instagramUrl: socialUrl(["instagram.com"], "an instagram.com").optional(),
+  facebookUrl: socialUrl(
+    ["facebook.com", "fb.com"],
+    "a facebook.com"
+  ).optional(),
+  youtubeUrl: socialUrl(
+    ["youtube.com", "youtu.be"],
+    "a youtube.com"
+  ).optional(),
   bio: optionalText(500).default(""),
   isActive: csvBoolean.default(true),
 })

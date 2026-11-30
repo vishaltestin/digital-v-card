@@ -1,5 +1,5 @@
 import { assetBaseName } from "@/lib/cards"
-import { appUrl } from "@/lib/env"
+import { cardBaseUrl } from "@/lib/env"
 import { attachment, errorResponse } from "@/lib/http"
 import { getEmployee } from "@/lib/services/employees"
 import {
@@ -32,12 +32,22 @@ export async function GET(
       headers["Content-Disposition"] = attachment(`${base}.${format}`)
 
     if (format === "svg") {
-      const svg = employeeQrSvg(employee, company, options, appUrl())
+      const svg = employeeQrSvg(
+        employee,
+        company,
+        options,
+        cardBaseUrl(company)
+      )
       return new Response(svg, {
         headers: { ...headers, "Content-Type": "image/svg+xml; charset=utf-8" },
       })
     }
-    const png = await employeeQrPng(employee, company, options, appUrl())
+    const png = await employeeQrPng(
+      employee,
+      company,
+      options,
+      cardBaseUrl(company)
+    )
     return new Response(new Uint8Array(png), {
       headers: { ...headers, "Content-Type": "image/png" },
     })

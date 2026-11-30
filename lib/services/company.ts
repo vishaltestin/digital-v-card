@@ -4,15 +4,18 @@ import { z } from "zod"
 import type { MemberRole } from "@/generated/prisma/client"
 import { writeAudit } from "@/lib/audit"
 import { prisma, type Db } from "@/lib/db"
-import { appUrl } from "@/lib/env"
+import { appHost, appUrl } from "@/lib/env"
 import { escapeHtml, layoutEmail, sendMail } from "@/lib/mailer"
 import { assertCan, ROLE_LABELS } from "@/lib/rbac"
-import { secureToken } from "@/lib/tokens"
+import { randomToken, secureToken } from "@/lib/tokens"
 import { nullable } from "@/lib/validation/common"
 import {
   brandingSettingsSchema,
+  cardDesignSchema,
   cardTemplateSchema,
+  customDomainSchema,
   DEFAULT_CARD_FIELDS,
+  domainVerificationRecord,
   DEFAULT_QR,
   locationSchema,
   onboardingSchema,
@@ -172,6 +175,42 @@ export async function updateCardTemplate(
       tx
     )
   })
+}
+
+export async function updateCardDesign(
+  ctx: ActorContext,
+  raw: unknown,
+  db: Db = prisma
+) {
+  assertCan(ctx.role, "company:update")
+  const input = cardDesignSchema.parse(raw)
+  // The design only changes the card page, not the QR payload: no re-issue.
+  const cleared = await db.$transaction(async (tx) => {
+    await tx.company.update({
+      where: { id: ctx.companyId },
+      data: { cardTemplate: input.template },
+    })
+    const reset = input.applyToAll
+      ? await tx.employee.updateMany({
+          where: { companyId: ctx.companyId, cardTemplate: { not: null } },
+          data: { cardTemplate: null },
+        })
+      : { count: 0 }
+    await writeAudit(
+      {
+        companyId: ctx.companyId,
+        actorId: ctx.userId,
+        action: "company.card_design_updated",
+        entityType: "Company",
+        entityId: ctx.companyId,
+        metadata: { template: input.template, overridesCleared: reset.count },
+        ip: ctx.ip,
+      },
+      tx
+    )
+    return reset.count
+  })
+  return { template: input.template, overridesCleared: cleared }
 }
 
 // ─── Office locations ───────────────────────────────────────────────────────
@@ -539,4 +578,126 @@ export async function acceptInvitation(
     )
     return { userId, companyId: invitation.companyId, email: invitation.email }
   })
+}
+
+// ─── Custom domain ──────────────────────────────────────────────────────────
+
+export async function setCustomDomain(
+  ctx: ActorContext,
+  raw: unknown,
+  db: Db = prisma
+) {
+  assertCan(ctx.role, "company:update")
+  const { domain } = customDomainSchema.parse(raw)
+  const appHostname = appHost().split(":")[0]
+  if (domain === appHostname || domain.endsWith(`.${appHostname}`))
+    throw new ServiceError("That domain belongs to the app itself", {
+      domain: "Use a domain your company owns",
+    })
+  const token = randomToken(24)
+  try {
+    await db.company.update({
+      where: { id: ctx.companyId },
+      data: {
+        customDomain: domain,
+        customDomainToken: token,
+        customDomainVerifiedAt: null,
+      },
+    })
+  } catch (error) {
+    if (isUniqueViolation(error))
+      throw new ServiceError("Domain already connected", {
+        domain: "Another workspace already uses this domain",
+      })
+    throw error
+  }
+  await writeAudit(
+    {
+      companyId: ctx.companyId,
+      actorId: ctx.userId,
+      action: "company.domain_added",
+      entityType: "Company",
+      entityId: ctx.companyId,
+      metadata: { domain },
+      ip: ctx.ip,
+    },
+    db
+  )
+  return { domain, ...domainVerificationRecord(domain, token) }
+}
+
+export type TxtResolver = (host: string) => Promise<string[][]>
+
+/**
+ * Looks up `_digitalfueled.<domain>` and marks the domain verified when the
+ * expected `df-verify=<token>` value is present.
+ */
+export async function verifyCustomDomain(
+  ctx: ActorContext,
+  resolveTxt: TxtResolver,
+  db: Db = prisma
+) {
+  assertCan(ctx.role, "company:update")
+  const company = await db.company.findUniqueOrThrow({
+    where: { id: ctx.companyId },
+    select: { customDomain: true, customDomainToken: true },
+  })
+  if (!company.customDomain || !company.customDomainToken)
+    throw new ServiceError("Add a domain first")
+  const record = domainVerificationRecord(
+    company.customDomain,
+    company.customDomainToken
+  )
+  let values: string[] = []
+  try {
+    values = (await resolveTxt(record.host)).map((chunks) => chunks.join(""))
+  } catch {
+    values = []
+  }
+  const verified = values.some((v) => v.trim() === record.value)
+  if (!verified)
+    throw new ServiceError(
+      `TXT record not found yet on ${record.host}. DNS changes can take up to an hour.`
+    )
+  await db.company.update({
+    where: { id: ctx.companyId },
+    data: { customDomainVerifiedAt: new Date() },
+  })
+  await writeAudit(
+    {
+      companyId: ctx.companyId,
+      actorId: ctx.userId,
+      action: "company.domain_verified",
+      entityType: "Company",
+      entityId: ctx.companyId,
+      metadata: { domain: company.customDomain },
+      ip: ctx.ip,
+    },
+    db
+  )
+  return { domain: company.customDomain }
+}
+
+export async function removeCustomDomain(ctx: ActorContext, db: Db = prisma) {
+  assertCan(ctx.role, "company:update")
+  const company = await db.company.update({
+    where: { id: ctx.companyId },
+    data: {
+      customDomain: null,
+      customDomainToken: null,
+      customDomainVerifiedAt: null,
+    },
+    select: { id: true },
+  })
+  await writeAudit(
+    {
+      companyId: ctx.companyId,
+      actorId: ctx.userId,
+      action: "company.domain_removed",
+      entityType: "Company",
+      entityId: company.id,
+      ip: ctx.ip,
+    },
+    db
+  )
 }

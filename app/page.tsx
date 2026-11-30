@@ -1,731 +1,765 @@
 import Link from "next/link"
 import {
   ArrowRightIcon,
+  AtSignIcon,
+  BarChart3Icon,
   CheckIcon,
-  MinusIcon,
+  ContactIcon,
+  DownloadIcon,
+  GlobeIcon,
+  IdCardIcon,
+  ImageIcon,
+  MapPinIcon,
+  MessageCircleIcon,
+  NfcIcon,
+  QrCodeIcon,
+  ScanLineIcon,
+  Share2Icon,
   SmartphoneIcon,
-  WifiOffIcon,
+  UserCogIcon,
 } from "lucide-react"
 
 import { auth } from "@/auth"
-import { BRAND, BrandLogo } from "@/components/brand"
-import { HeroPreview } from "@/components/marketing/hero-preview"
+import { BRAND, BrandMark } from "@/components/brand"
+import {
+  ActionsFragment,
+  DashboardMock,
+  DomainFragment,
+  FloatingSaved,
+  FloatingScans,
+  IsometricMock,
+  NfcFragment,
+  ProfileFragment,
+  QrFragment,
+} from "@/components/marketing/landing-mocks"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { appUrl } from "@/lib/env"
+import { renderQrSvg } from "@/lib/qr/render"
+import { cn } from "@/lib/utils"
 import { buildVCard } from "@/lib/vcard"
 
+/** Deep brand blue for the hero, CTA band and footer. */
+const DEEP = "bg-[#061f57]"
+const DEEPER = "bg-[#04163f]"
+
 const demoContact = {
-  firstName: "Meera",
-  lastName: "Kapoor",
-  organization: "Northwind Labs",
+  firstName: "Ananya",
+  lastName: "Iyer",
+  organization: "Digital Fueled",
   department: "Engineering",
-  title: "Staff Software Engineer",
-  mobilePhone: "+919810012345",
-  workPhone: "+911140506000",
-  workEmail: "meera.kapoor@northwind.dev",
-  website: "https://northwind.dev",
-  address: {
-    street: "14 Barakhamba Road",
-    city: "New Delhi",
-    region: "Delhi",
-    postalCode: "110001",
-    country: "India",
-  },
+  title: "Engineering Manager",
+  mobilePhone: "+919820011223",
+  workEmail: "ananya.iyer@digitalfueled.demo",
+  website: "https://digitalfueled.demo",
 }
 
 const NAV = [
-  ["#modes", "QR modes"],
-  ["#product", "Product"],
+  ["#features", "Features"],
   ["#how", "How it works"],
-  ["#pricing", "Pricing"],
+  ["#included", "What's included"],
 ] as const
 
-const MODES = [
+const INTRO = [
   {
-    tag: "Default",
-    title: "Instant vCard QR",
-    body: "The whole contact lives inside the code. iPhone Camera, Android Camera and Google Lens open the native Add Contact sheet with every field filled in.",
-    points: [
-      "Works offline, no network round-trip",
-      "RFC 2426 vCard 3.0 with CRLF line endings",
-      "No photo bytes, so modules stay crisp at 25 mm",
-    ],
+    icon: NfcIcon,
+    title: "Tap to share",
+    body: "Hold an NFC card to any modern phone and the employee's card opens. No app on either side.",
   },
   {
-    tag: "Trackable",
-    title: "Dynamic card QR",
-    body: "Encodes a short link to a mobile card page with one-tap Save Contact, call, email and WhatsApp actions.",
-    points: [
-      "Edits go live without reprinting",
-      "Scan and save counts per employee",
-      "Deactivated people return a 410 page instantly",
-    ],
+    icon: ScanLineIcon,
+    title: "Scan to save",
+    body: "The QR on every badge opens the phone's own Add Contact sheet with every field filled in.",
+  },
+  {
+    icon: BarChart3Icon,
+    title: "See what works",
+    body: "Views, saves, channels and peak hours per person and department, exportable to CSV.",
   },
 ]
 
-const DIRECTORY = [
-  ["EMP-0003", "Ananya Iyer", "Engineering", "Active"],
-  ["EMP-0005", "Rohan Mehta", "Sales", "Active"],
-  ["EMP-0008", "Karan Gill", "Operations", "Inactive"],
-  ["EMP-0011", "Priya Nair", "Leadership", "Active"],
-] as const
-
-const AUDIT = [
-  ["09:42", "hr@meridian", "employee.update", "EMP-0003"],
-  ["09:18", "admin@meridian", "template.update", "Card template"],
-  ["08:55", "hr@meridian", "employee.import", "12 rows"],
-] as const
-
-const SPARK = [4, 6, 5, 9, 8, 12, 10, 14, 13, 17, 15, 19, 18, 22]
-
-type Cell = boolean | string
-const PLANS = [
-  { name: "Starter", price: "₹0", unit: "forever", cta: "Start free" },
+const STEPS = [
   {
-    name: "Team",
-    price: "₹1,499",
-    unit: "per month",
-    cta: "Start with Team",
-    recommended: true,
+    title: "Add your team",
+    body: "Import a CSV or add people one by one with photo, title and socials.",
   },
-  { name: "Enterprise", price: "Custom", unit: "annual", cta: "Talk to us" },
-] as const
-
-const PLAN_ROWS: Array<[string, Cell, Cell, Cell]> = [
-  ["Employees", "Up to 25", "Up to 500", "Unlimited"],
-  ["Instant vCard QR", true, true, true],
-  ["Dynamic card pages", true, true, true],
-  ["CSV import and export", true, true, true],
-  ["Bulk ZIP and A4 badge printing", false, true, true],
-  ["Scan analytics", "7 days", "30 days", "30 days + export"],
-  ["Roles", "Admin only", "Admin, HR, Viewer", "Admin, HR, Viewer"],
-  ["Audit log retention", "30 days", "1 year", "Custom"],
-  ["Multiple companies", false, false, true],
+  {
+    title: "Set the card template",
+    body: "Pick which fields show, add your logo and connect your own domain.",
+  },
+  {
+    title: "Share by QR, NFC or link",
+    body: "Print badges, write NFC tags from the dashboard or send the link.",
+  },
+  {
+    title: "Track every scan",
+    body: "Watch views and saves by channel, device and department.",
+  },
 ]
 
-function Eyebrow({ children }: { children: React.ReactNode }) {
+const INCLUDED = [
+  [
+    IdCardIcon,
+    "Professional digital business card",
+    "A clean mobile card page for every employee.",
+  ],
+  [
+    UserCogIcon,
+    "Custom profile & business details",
+    "Title, department, bio, office and website.",
+  ],
+  [
+    ImageIcon,
+    "Profile photo & company logo",
+    "Upload a headshot; your logo heads every card.",
+  ],
+  [
+    AtSignIcon,
+    "Contact details & social links",
+    "Phone, email, LinkedIn, X, Instagram, Facebook, YouTube.",
+  ],
+  [
+    MessageCircleIcon,
+    "WhatsApp & direct call buttons",
+    "One tap to call or start a WhatsApp chat.",
+  ],
+  [
+    MapPinIcon,
+    "Google Maps location",
+    "The office on a map with a Directions link.",
+  ],
+  [
+    DownloadIcon,
+    "Save contact (vCard)",
+    "A .vcf the phone imports straight into Contacts.",
+  ],
+  [
+    Share2Icon,
+    "Share digital card link",
+    "Copy, WhatsApp, email, LinkedIn, X or the share sheet.",
+  ],
+  [
+    SmartphoneIcon,
+    "Mobile-friendly design",
+    "Built for the phone in someone's hand first.",
+  ],
+  [
+    QrCodeIcon,
+    "QR code integration",
+    "Instant vCard or trackable QR, plus print-ready badges.",
+  ],
+  [
+    GlobeIcon,
+    "Custom domain",
+    "Serve cards from cards.yourcompany.com, DNS verified.",
+  ],
+  [
+    BarChart3Icon,
+    "Advanced analytics",
+    "Trends, channels, devices, peak hours and CSV export.",
+  ],
+  [
+    NfcIcon,
+    "NFC card integration",
+    "Write each card's link to an NFC tag in one click.",
+  ],
+] as const
+
+/** Catmull-Rom → cubic Bézier through the given points. */
+function smoothPath(points: Array<[number, number]>) {
+  let d = `M${points[0][0]} ${points[0][1]}`
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i - 1] ?? points[i]
+    const p1 = points[i]
+    const p2 = points[i + 1]
+    const p3 = points[i + 2] ?? p2
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)}, ${c2[0].toFixed(1)} ${c2[1].toFixed(1)}, ${p2[0]} ${p2[1]}`
+  }
+  return d
+}
+
+/** Step markers on the curve (viewBox 1000 × 220). */
+const STEP_Y = [168, 122, 48, 96]
+const CURVE = smoothPath([
+  [0, 196],
+  ...STEP_Y.map((y, i): [number, number] => [125 + i * 250, y]),
+  [1000, 64],
+])
+
+function Eyebrow({
+  children,
+  className,
+}: {
+  children: React.ReactNode
+  className?: string
+}) {
   return (
-    <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
+    <p
+      className={cn(
+        "mx-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium tracking-[0.06em] text-ink-2 uppercase",
+        className
+      )}
+    >
       {children}
     </p>
   )
 }
 
-function PlanCell({ value }: { value: Cell }) {
-  if (value === true)
+function EmailCta({
+  signedIn,
+  tone = "dark",
+  id,
+}: {
+  signedIn: boolean
+  tone?: "dark"
+  id: string
+}) {
+  if (signedIn) {
     return (
-      <CheckIcon className="mx-auto size-4 text-foreground" aria-label="Yes" />
+      <Button
+        asChild
+        size="lg"
+        className="h-11 bg-white px-5 text-[#061f57] hover:bg-white/90"
+      >
+        <Link href="/dashboard">
+          Open your dashboard
+          <ArrowRightIcon data-icon="inline-end" />
+        </Link>
+      </Button>
     )
-  if (value === false)
-    return (
-      <MinusIcon
-        className="mx-auto size-4 text-muted-foreground/50"
-        aria-label="No"
+  }
+  return (
+    <form
+      action="/sign-up"
+      method="get"
+      className={cn(
+        "flex w-full max-w-md items-center gap-1.5 rounded-lg p-1.5",
+        tone === "dark" &&
+          "bg-white/10 ring-1 ring-white/20 focus-within:ring-white/50"
+      )}
+    >
+      <label htmlFor={id} className="sr-only">
+        Work email
+      </label>
+      <input
+        id={id}
+        name="email"
+        type="email"
+        required
+        autoComplete="email"
+        placeholder="Your work email"
+        className="h-9 min-w-0 flex-1 bg-transparent px-2.5 text-[14px] text-white outline-none placeholder:text-white/55"
       />
-    )
-  return <span className="text-[13px] text-ink-2">{value}</span>
+      <Button
+        type="submit"
+        className="h-9 shrink-0 bg-white px-4 font-semibold text-[#061f57] hover:bg-white/90 focus-visible:ring-white/60"
+      >
+        Get started
+      </Button>
+    </form>
+  )
 }
 
 export default async function LandingPage() {
   const session = await auth()
   const signedIn = Boolean(session?.user)
-  const primaryHref = signedIn ? "/dashboard" : "/sign-up"
   const vcard = buildVCard(demoContact)
-  const vcardLines = vcard.trimEnd().split("\r\n")
-  const cardBase = appUrl().replace(/^https?:\/\//, "")
+  const qrDark = renderQrSvg(vcard, { size: 240, fgColor: "#0F172A" })
+  const qrBrand = renderQrSvg(vcard, { size: 240, fgColor: "#00339C" })
 
   return (
     <div className="min-h-svh bg-background">
-      <header className="sticky top-0 z-30 border-b bg-background">
-        <div className="mx-auto grid h-14 max-w-6xl grid-cols-[1fr_auto] items-center px-6 md:grid-cols-[1fr_auto_1fr]">
-          <BrandLogo />
-          <nav
-            aria-label="Main"
-            className="hidden items-center gap-1 text-[13px] md:flex"
-          >
-            {NAV.map(([href, label]) => (
-              <a
-                key={href}
-                href={href}
-                className="rounded-md px-3 py-1.5 text-ink-2 transition-colors hover:bg-muted hover:text-foreground"
+      {/* ─── Hero ─────────────────────────────────────────────────────── */}
+      <div className={cn(DEEP, "relative text-white")}>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [mask-image:linear-gradient(to_bottom,black,transparent_85%)] [background-size:72px_72px]"
+        />
+        <header className="relative">
+          <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
+            <div className="flex items-center gap-8">
+              <Link
+                href="/"
+                aria-label={`${BRAND.name} home`}
+                className="flex items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
               >
-                {label}
-              </a>
-            ))}
-          </nav>
-          <div className="flex items-center justify-end gap-1.5">
-            <span className="hidden sm:contents">
-              <ThemeToggle />
-            </span>
-            {signedIn ? (
-              <Button asChild size="sm">
-                <Link href="/dashboard">Open dashboard</Link>
-              </Button>
-            ) : (
-              <>
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/sign-in">Sign in</Link>
-                </Button>
-                <Button asChild size="sm">
-                  <Link href="/sign-up">Get started</Link>
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main>
-        {/* Hero */}
-        <section className="bg-hairline-grid border-b">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 lg:grid-cols-[0.9fr_1.1fr] lg:py-24">
-            <div>
-              <Eyebrow>Employee portal · Native contact QR</Eyebrow>
-              <h1 className="mt-5 max-w-xl text-4xl leading-[1.08] font-semibold tracking-[-0.035em] text-foreground sm:text-5xl">
-                Scan the badge.
-                <br />
-                <span className="text-ink-2">The contact saves itself.</span>
-              </h1>
-              <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ink-2">
-                Every employee gets a QR code that opens the phone&apos;s own
-                Add Contact sheet, plus a directory, badges and scan analytics.
-              </p>
-              <div className="mt-8 flex flex-wrap items-center gap-2">
-                <Button asChild size="lg" className="h-10 px-4">
-                  <Link href={primaryHref}>
-                    {signedIn ? "Go to dashboard" : "Create your workspace"}
-                    <ArrowRightIcon data-icon="inline-end" />
-                  </Link>
-                </Button>
+                <span className="grid size-7 place-items-center rounded-md bg-white p-0.5">
+                  <BrandMark className="size-full" />
+                </span>
+                <span className="text-[15px] font-bold tracking-[-0.03em]">
+                  Digital Fueled
+                </span>
+              </Link>
+              <nav
+                aria-label="Main"
+                className="hidden items-center gap-1 text-[13px] md:flex"
+              >
+                {NAV.map(([href, label]) => (
+                  <a
+                    key={href}
+                    href={href}
+                    className="rounded-md px-3 py-1.5 text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="hidden text-white sm:contents [&_button]:text-white/80 [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
+                <ThemeToggle />
+              </span>
+              {signedIn ? (
                 <Button
                   asChild
-                  variant="outline"
-                  size="lg"
-                  className="h-10 px-4"
+                  size="sm"
+                  className="bg-white text-[#061f57] hover:bg-white/90"
                 >
-                  <a href="#modes">Compare QR modes</a>
+                  <Link href="/dashboard">Open dashboard</Link>
                 </Button>
+              ) : (
+                <>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="text-white hover:bg-white/10 hover:text-white"
+                  >
+                    <Link href="/sign-in">Sign in</Link>
+                  </Button>
+                  <Button
+                    asChild
+                    size="sm"
+                    className="bg-white text-[#061f57] hover:bg-white/90"
+                  >
+                    <Link href="/sign-up">Get started</Link>
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <section className="relative mx-auto flow-root max-w-6xl px-6 pt-14 text-center sm:pt-20">
+          <p className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium tracking-[0.06em] text-white/85 uppercase ring-1 ring-white/15">
+            <NfcIcon className="size-3.5" />
+            Digital business cards for teams
+          </p>
+          <h1 className="mx-auto mt-6 max-w-3xl font-serif text-[2.25rem] leading-[1.08] font-semibold tracking-[-0.02em] text-balance sm:text-[3.4rem]">
+            Every employee&apos;s card, one tap from saved.
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-white/75">
+            {BRAND.name} gives your whole team digital business cards that share
+            by NFC, QR or link and land straight in the phone&apos;s contacts.
+          </p>
+          <div className="mt-8 flex justify-center">
+            <EmailCta signedIn={signedIn} id="hero-email" />
+          </div>
+          <p className="mt-6 text-[13px] text-white/60">
+            Works with{" "}
+            <span className="font-medium text-white/90">
+              iPhone Camera · Android Camera · Google Lens · NFC tags
+            </span>
+          </p>
+
+          {/* Product screen overlapping the section edge */}
+          <div className="relative mx-auto mt-12 max-w-5xl">
+            <div className="relative z-10 -mb-28 sm:-mb-40">
+              <DashboardMock qrSvg={qrDark} />
+            </div>
+            <FloatingScans className="absolute top-20 -left-6 z-20 hidden lg:block xl:-left-14" />
+            <FloatingSaved className="absolute -top-6 -right-4 z-20 hidden lg:block xl:-right-12" />
+          </div>
+        </section>
+      </div>
+
+      <main>
+        {/* ─── Introducing ──────────────────────────────────────────────── */}
+        <section className="mx-auto max-w-6xl px-6 pt-44 pb-20 text-center sm:pt-60 sm:pb-24">
+          <p className="text-[13px] text-muted-foreground">
+            Introducing {BRAND.name} cards
+          </p>
+          <h2 className="mx-auto mt-3 max-w-2xl font-serif text-[2rem] leading-tight font-semibold tracking-[-0.015em] text-balance sm:text-[2.5rem]">
+            A business card that lives in their phone, not a drawer
+          </h2>
+          <div className="mx-auto mt-14 grid max-w-4xl gap-10 text-left sm:grid-cols-3">
+            {INTRO.map(({ icon: Icon, title, body }) => (
+              <div key={title}>
+                <Icon className="size-6 text-primary" strokeWidth={1.6} />
+                <h3 className="mt-5 text-[17px] font-semibold tracking-[-0.01em]">
+                  {title}
+                </h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+                  {body}
+                </p>
               </div>
-              <dl className="mt-12 grid max-w-md grid-cols-3 divide-x border-y">
-                {[
-                  ["Format", "vCard 3.0"],
-                  ["Taps to save", "1"],
-                  ["Network", "Not needed"],
-                ].map(([label, value]) => (
-                  <div key={label} className="px-4 py-3 first:pl-0">
-                    <dt className="text-2xs tracking-[0.06em] text-muted-foreground uppercase">
-                      {label}
-                    </dt>
-                    <dd className="mt-1 font-mono text-sm font-medium tabular-nums">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-            <div className="min-w-0">
-              <HeroPreview cardBase={cardBase} />
-              <p className="mt-3 text-xs text-muted-foreground">
-                Live: edit the fields and scan the code with your phone.
-              </p>
-            </div>
+            ))}
           </div>
         </section>
 
-        {/* Compatibility strip */}
-        <section className="border-b bg-subtle">
-          <div className="mx-auto grid max-w-6xl grid-cols-2 divide-x px-6 text-[13px] md:grid-cols-4">
-            {[
-              [SmartphoneIcon, "iPhone Camera"],
-              [SmartphoneIcon, "Android Camera"],
-              [CheckIcon, "Google Lens"],
-              [WifiOffIcon, "Works offline"],
-            ].map(([Icon, item]) => {
-              const I = Icon as typeof CheckIcon
-              return (
-                <div
-                  key={item as string}
-                  className="flex items-center gap-2 py-3.5 pl-4 first:pl-0"
-                >
-                  <I className="size-4 text-muted-foreground" />
-                  <span className="text-ink-2">{item as string}</span>
-                </div>
-              )
-            })}
+        {/* ─── Features bento ───────────────────────────────────────────── */}
+        <section
+          id="features"
+          className="mx-auto max-w-6xl scroll-mt-8 px-6 pb-24 text-center"
+        >
+          <Eyebrow>Features</Eyebrow>
+          <h2 className="mx-auto mt-4 max-w-2xl font-serif text-[2rem] leading-tight font-semibold tracking-[-0.015em] text-balance sm:text-[2.5rem]">
+            Built for how people really swap contacts
+          </h2>
+
+          <div className="mt-12 grid gap-4 text-left md:grid-cols-6">
+            <BentoCard
+              className="md:col-span-3"
+              title="Your profile, photo and logo"
+              body="Every card carries the employee's photo, title, socials and your company logo."
+            >
+              <ProfileFragment />
+            </BentoCard>
+            <BentoCard
+              className="md:col-span-3"
+              title="Call, WhatsApp, save"
+              body="One tap to call, chat on WhatsApp, email or save the contact as a vCard."
+            >
+              <ActionsFragment />
+            </BentoCard>
+            <BentoCard
+              className="md:col-span-2"
+              title="A QR on every badge"
+              body="Instant vCard codes work offline. Print A4 badge sheets by department."
+            >
+              <QrFragment qrSvg={qrBrand} />
+            </BentoCard>
+            <BentoCard
+              className="md:col-span-2"
+              title="Tap an NFC card"
+              body="Write the card link to any NFC tag right from the employee page."
+            >
+              <NfcFragment />
+            </BentoCard>
+            <BentoCard
+              className="md:col-span-2"
+              title="On your own domain"
+              body="Connect cards.yourcompany.com with a CNAME and a TXT check."
+            >
+              <DomainFragment />
+            </BentoCard>
           </div>
         </section>
 
-        {/* Modes: asymmetric split */}
-        <section id="modes" className="scroll-mt-14 border-b">
-          <div className="mx-auto grid max-w-6xl gap-10 px-6 py-20 lg:grid-cols-[0.8fr_1.2fr]">
-            <div className="lg:sticky lg:top-24 lg:self-start">
-              <Eyebrow>QR modes</Eyebrow>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
-                Two modes. Both end on the native contact sheet.
-              </h2>
-              <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-2">
-                Set a company default, then override it for individual employees
-                from their profile.
-              </p>
-            </div>
-            <div className="divide-y rounded-lg border">
-              {MODES.map((mode) => (
-                <div
-                  key={mode.title}
-                  className="grid gap-6 p-6 sm:grid-cols-[1fr_1fr] sm:p-8"
-                >
-                  <div>
-                    <Badge
-                      variant={mode.tag === "Default" ? "brand" : "neutral"}
+        {/* ─── How it works ─────────────────────────────────────────────── */}
+        <section
+          id="how"
+          className="scroll-mt-8 border-t bg-subtle py-24 text-center"
+        >
+          <div className="mx-auto max-w-6xl px-6">
+            <Eyebrow className="bg-background">Process</Eyebrow>
+            <h2 className="mt-4 font-serif text-[2rem] leading-tight font-semibold tracking-[-0.015em] sm:text-[2.5rem]">
+              How it works
+            </h2>
+
+            {/* Desktop: steps along a curve */}
+            <div className="relative mt-14 hidden text-left md:block">
+              <svg
+                viewBox="0 0 1000 220"
+                preserveAspectRatio="none"
+                className="absolute inset-x-0 top-0 h-[220px] w-full text-brand-border"
+                aria-hidden
+              >
+                <path
+                  d={CURVE}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeDasharray="5 6"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+              <ol className="relative grid grid-cols-4">
+                {STEPS.map((step, i) => (
+                  <li
+                    key={step.title}
+                    className="relative px-5"
+                    style={{ paddingTop: STEP_Y[i] + 30 }}
+                  >
+                    <span
+                      className="absolute left-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-brand-border bg-background font-mono text-[13px] font-semibold text-primary"
+                      style={{ top: STEP_Y[i] }}
                     >
-                      {mode.tag}
-                    </Badge>
-                    <h3 className="mt-3 text-lg font-semibold tracking-[-0.02em]">
-                      {mode.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-ink-2">
-                      {mode.body}
-                    </p>
-                  </div>
-                  <ul className="space-y-2.5 self-center text-[13px]">
-                    {mode.points.map((p) => (
-                      <li key={p} className="flex gap-2">
-                        <CheckIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        {p}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Product bento: real UI fragments */}
-        <section id="product" className="scroll-mt-14 border-b bg-subtle">
-          <div className="mx-auto max-w-6xl px-6 py-20">
-            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-              <div>
-                <Eyebrow>Product</Eyebrow>
-                <h2 className="mt-3 max-w-lg text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
-                  The employee portal around the code
-                </h2>
-              </div>
-              <p className="max-w-sm text-sm leading-relaxed text-ink-2">
-                Departments, a searchable directory, printing, analytics and an
-                audit trail, all scoped to your company.
-              </p>
-            </div>
-
-            <div className="mt-10 grid overflow-hidden rounded-lg border bg-background lg:grid-cols-6 lg:divide-x">
-              {/* Directory */}
-              <div className="border-b lg:col-span-4">
-                <div className="flex items-center justify-between px-5 pt-5">
-                  <div>
-                    <h3 className="text-sm font-semibold">
-                      Employee directory
-                    </h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Search, filter, import CSV with row-level validation.
-                    </p>
-                  </div>
-                  <span className="hidden h-7 w-44 items-center rounded-md border px-2 text-xs text-muted-foreground sm:flex">
-                    Search people…
-                  </span>
-                </div>
-                <div className="mt-4 overflow-x-auto border-t">
-                  <table className="w-full text-[13px]">
-                    <thead className="bg-subtle text-left text-2xs tracking-[0.06em] text-muted-foreground uppercase">
-                      <tr className="border-b">
-                        <th className="px-5 py-2 font-medium">Code</th>
-                        <th className="px-3 py-2 font-medium">Name</th>
-                        <th className="px-3 py-2 font-medium">Department</th>
-                        <th className="px-5 py-2 text-right font-medium">
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {DIRECTORY.map(([code, name, dept, status]) => (
-                        <tr key={code}>
-                          <td className="px-5 py-2 font-mono text-xs text-muted-foreground tabular-nums">
-                            {code}
-                          </td>
-                          <td className="px-3 py-2 font-medium whitespace-nowrap">
-                            {name}
-                          </td>
-                          <td className="px-3 py-2 text-ink-2">{dept}</td>
-                          <td className="px-5 py-2 text-right">
-                            <Badge
-                              variant={
-                                status === "Active" ? "success" : "neutral"
-                              }
-                            >
-                              {status}
-                            </Badge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* Analytics */}
-              <div className="flex flex-col border-b p-5 lg:col-span-2">
-                <h3 className="text-sm font-semibold">Scan analytics</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Scans and saves over 30 days.
-                </p>
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="font-mono text-2xl font-semibold tabular-nums">
-                    1,284
-                  </span>
-                  <Badge variant="success" className="font-mono">
-                    +18.2%
-                  </Badge>
-                </div>
-                <svg
-                  viewBox="0 0 130 48"
-                  className="mt-auto h-20 w-full pt-4"
-                  preserveAspectRatio="none"
-                  aria-hidden
-                >
-                  {[12, 24, 36].map((y) => (
-                    <line
-                      key={y}
-                      x1="0"
-                      x2="130"
-                      y1={y}
-                      y2={y}
-                      stroke="var(--border)"
-                      strokeDasharray="2 2"
-                      strokeWidth="0.5"
-                    />
-                  ))}
-                  <polyline
-                    fill="none"
-                    stroke="var(--chart-1)"
-                    strokeWidth="1.5"
-                    vectorEffect="non-scaling-stroke"
-                    points={SPARK.map(
-                      (v, i) => `${i * 10},${46 - (v / 22) * 40}`
-                    ).join(" ")}
-                  />
-                </svg>
-              </div>
-
-              {/* Badges */}
-              <div className="border-b p-5 lg:col-span-2 lg:border-b-0">
-                <h3 className="text-sm font-semibold">Print center</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  1024 px PNG, SVG, .vcf, A4 badge sheets, ZIP by department.
-                </p>
-                <ul className="mt-4 divide-y rounded-md border font-mono text-xs">
-                  {[
-                    ["Engineering_EMP-0003_Ananya_Iyer.png", "41 KB"],
-                    ["Engineering_EMP-0004_Dev_Rao.png", "39 KB"],
-                    ["Sales_EMP-0005_Rohan_Mehta.png", "40 KB"],
-                  ].map(([f, s]) => (
-                    <li
-                      key={f}
-                      className="flex justify-between gap-3 px-3 py-1.5"
-                    >
-                      <span className="truncate">{f}</span>
-                      <span className="text-muted-foreground tabular-nums">
-                        {s}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Roles */}
-              <div className="border-b p-5 lg:col-span-2 lg:border-b-0">
-                <h3 className="text-sm font-semibold">Roles</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Checked on every server action and API route.
-                </p>
-                <table className="mt-4 w-full text-xs">
-                  <thead className="text-muted-foreground">
-                    <tr>
-                      <th className="pb-2 text-left font-medium" />
-                      <th className="pb-2 font-medium">Admin</th>
-                      <th className="pb-2 font-medium">HR</th>
-                      <th className="pb-2 font-medium">Viewer</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y border-t">
-                    {[
-                      ["View directory", true, true, true],
-                      ["Edit employees", true, true, false],
-                      ["Export CSV", true, true, false],
-                      ["Team and settings", true, false, false],
-                    ].map(([label, ...cells]) => (
-                      <tr key={label as string}>
-                        <td className="py-1.5 text-ink-2">{label as string}</td>
-                        {cells.map((c, i) => (
-                          <td key={i} className="py-1.5">
-                            <PlanCell value={c as boolean} />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Audit */}
-              <div className="p-5 lg:col-span-2">
-                <h3 className="text-sm font-semibold">Audit trail</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Who changed what, and when.
-                </p>
-                <ol className="mt-4 space-y-2.5">
-                  {AUDIT.map(([time, who, action, target]) => (
-                    <li
-                      key={time}
-                      className="grid grid-cols-[2.75rem_1fr] gap-2 text-xs"
-                    >
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        {time}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="font-mono text-foreground">
-                          {action}
-                        </span>
-                        <span className="block truncate text-muted-foreground">
-                          {who} · {target}
-                        </span>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* How it works + payload */}
-        <section id="how" className="scroll-mt-14 border-b">
-          <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 lg:grid-cols-[1fr_1.15fr]">
-            <div>
-              <Eyebrow>How it works</Eyebrow>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
-                From sign-up to printed badge in an afternoon
-              </h2>
-              <ol className="mt-10 divide-y border-y">
-                {[
-                  [
-                    "Set up your workspace",
-                    "Company name, logo, brand colour and office address.",
-                  ],
-                  [
-                    "Add your people",
-                    "One at a time or by CSV. Each person gets a code, a card URL and a QR code immediately.",
-                  ],
-                  [
-                    "Print and share",
-                    "PNG, SVG or .vcf downloads, A4 badge sheets, or a whole department as a ZIP.",
-                  ],
-                ].map(([title, body], i) => (
-                  <li key={title} className="grid grid-cols-[2.5rem_1fr] py-5">
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      0{i + 1}
+                      {i + 1}
                     </span>
-                    <div>
-                      <p className="text-sm font-medium">{title}</p>
-                      <p className="mt-1 text-sm leading-relaxed text-ink-2">
-                        {body}
-                      </p>
-                    </div>
+                    <h3 className="text-center text-[15px] font-semibold">
+                      {step.title}
+                    </h3>
+                    <p className="mx-auto mt-1.5 max-w-[15rem] text-center text-[13px] leading-relaxed text-ink-2">
+                      {step.body}
+                    </p>
                   </li>
                 ))}
               </ol>
             </div>
-            <div className="min-w-0">
-              <div className="overflow-hidden rounded-lg border">
-                <div className="flex items-center justify-between border-b bg-subtle px-4 py-2">
-                  <span className="font-mono text-xs text-muted-foreground">
-                    meera-kapoor.vcf
+
+            {/* Mobile: vertical timeline */}
+            <ol className="mt-12 grid gap-0 text-left md:hidden">
+              {STEPS.map((step, i) => (
+                <li key={step.title} className="relative flex gap-4 pb-8">
+                  {i < STEPS.length - 1 ? (
+                    <span
+                      aria-hidden
+                      className="absolute top-9 bottom-0 left-[17px] border-l border-dashed border-brand-border"
+                    />
+                  ) : null}
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full border border-brand-border bg-background font-mono text-[13px] font-semibold text-primary">
+                    {i + 1}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {new TextEncoder().encode(vcard).length} bytes
-                  </span>
-                </div>
-                <pre className="overflow-x-auto p-4 font-mono text-xs leading-relaxed">
-                  {vcardLines.map((line, i) => {
-                    const idx = line.indexOf(":")
-                    return (
-                      <div key={i} className="flex gap-4">
-                        <span className="w-5 shrink-0 text-right text-muted-foreground/60 tabular-nums select-none">
-                          {i + 1}
-                        </span>
-                        <span>
-                          <span className="text-brand">
-                            {line.slice(0, idx)}
-                          </span>
-                          <span className="text-muted-foreground">:</span>
-                          {line.slice(idx + 1)}
-                          <span className="text-muted-foreground/50 select-none">
-                            {" "}
-                            ␍␊
-                          </span>
-                        </span>
-                      </div>
-                    )
-                  })}
-                </pre>
+                  <div className="pt-1.5">
+                    <h3 className="text-[15px] font-semibold">{step.title}</h3>
+                    <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
+                      {step.body}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* ─── Statement + stats ────────────────────────────────────────── */}
+        <section className="mx-auto max-w-4xl px-6 py-24 text-center">
+          <span
+            aria-hidden
+            className="font-serif text-6xl leading-none text-primary"
+          >
+            &ldquo;
+          </span>
+          <blockquote className="mt-2 font-serif text-[1.65rem] leading-snug font-medium tracking-[-0.01em] text-balance text-foreground sm:text-[2rem]">
+            A business card has one job: end up in the other person&apos;s
+            phone. We built every screen around that single tap.
+          </blockquote>
+          <div className="mt-8 flex items-center justify-center gap-3">
+            <span className="grid size-10 place-items-center rounded-full border bg-background p-1.5">
+              <BrandMark className="size-full" />
+            </span>
+            <div className="text-left">
+              <p className="text-[14px] font-semibold">{BRAND.name}</p>
+              <p className="text-[13px] text-muted-foreground">
+                Product principle
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-y bg-subtle">
+          <dl className="mx-auto grid max-w-5xl divide-y px-6 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {[
+              ["1 tap", "to save a contact from an NFC card"],
+              ["0 apps", "for the person receiving the card"],
+              ["3 ways", "to share: NFC, QR code and link"],
+            ].map(([value, label]) => (
+              <div key={value} className="px-6 py-12 text-center">
+                <dt className="sr-only">{label}</dt>
+                <dd className="font-serif text-[3rem] leading-none font-semibold tracking-[-0.02em]">
+                  {value}
+                </dd>
+                <dd className="mt-3 text-[14px] text-ink-2">{label}</dd>
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                The exact payload inside an Instant vCard QR, produced by the
-                same builder your workspace uses.
-              </p>
-            </div>
-          </div>
+            ))}
+          </dl>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="scroll-mt-14 border-b">
-          <div className="mx-auto max-w-6xl px-6 py-20">
-            <div className="max-w-xl">
-              <Eyebrow>Pricing</Eyebrow>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.025em] sm:text-3xl">
-                Start free. Upgrade when the team grows.
-              </h2>
-              <p className="mt-3 text-sm text-ink-2">
-                Prices in INR, excluding GST. Every plan includes both QR modes.
-              </p>
-            </div>
-            <div className="mt-10 overflow-x-auto">
-              <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left">
-                <thead>
-                  <tr>
-                    <th className="w-[34%] border-b p-4 align-bottom">
-                      <span className="sr-only">Feature</span>
-                    </th>
-                    {PLANS.map((plan) => {
-                      const rec = "recommended" in plan && plan.recommended
-                      return (
-                        <th
-                          key={plan.name}
-                          className={
-                            rec
-                              ? "rounded-t-lg border-x-2 border-t-2 border-b border-x-brand border-t-brand border-b-border bg-brand-subtle/40 p-4 align-top font-normal"
-                              : "border-b p-4 align-top font-normal"
-                          }
-                        >
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-semibold">
-                              {plan.name}
-                            </span>
-                            {rec ? (
-                              <Badge variant="brand">Recommended</Badge>
-                            ) : null}
-                          </div>
-                          <p className="mt-3">
-                            <span className="font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums">
-                              {plan.price}
-                            </span>{" "}
-                            <span className="text-xs text-muted-foreground">
-                              {plan.unit}
-                            </span>
-                          </p>
-                          <Button
-                            asChild
-                            size="sm"
-                            variant={rec ? "default" : "outline"}
-                            className="mt-4 w-full"
-                          >
-                            {plan.name === "Enterprise" ? (
-                              <a
-                                href={`mailto:sales@digitalfueled.com?subject=${encodeURIComponent(`${BRAND.name} Enterprise`)}`}
-                              >
-                                {plan.cta}
-                              </a>
-                            ) : (
-                              <Link href={primaryHref}>{plan.cta}</Link>
-                            )}
-                          </Button>
-                        </th>
-                      )
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {PLAN_ROWS.map(([label, ...cells], r) => {
-                    const last = r === PLAN_ROWS.length - 1
-                    return (
-                      <tr key={label}>
-                        <th
-                          scope="row"
-                          className="border-b px-4 py-2.5 text-[13px] font-normal text-ink-2"
-                        >
-                          {label}
-                        </th>
-                        {cells.map((c, i) => (
-                          <td
-                            key={i}
-                            className={
-                              i === 1
-                                ? `border-x-2 border-x-brand bg-brand-subtle/40 px-4 py-2.5 text-center ${last ? "rounded-b-lg border-b-2 border-b-brand" : "border-b"}`
-                                : "border-b px-4 py-2.5 text-center"
-                            }
-                          >
-                            <PlanCell value={c} />
-                          </td>
-                        ))}
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
+        {/* ─── Everything included ──────────────────────────────────────── */}
+        <section
+          id="included"
+          className="mx-auto max-w-6xl scroll-mt-8 px-6 py-24"
+        >
+          <div className="text-center">
+            <Eyebrow>What&apos;s included</Eyebrow>
+            <h2 className="mx-auto mt-4 max-w-2xl font-serif text-[2rem] leading-tight font-semibold tracking-[-0.015em] text-balance sm:text-[2.5rem]">
+              Everything a digital card needs, built in
+            </h2>
           </div>
+          <ul className="mt-12 grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-3">
+            {INCLUDED.map(([Icon, title, body]) => (
+              <li key={title} className="flex gap-3.5 bg-background p-5">
+                <Icon
+                  className="mt-0.5 size-[18px] shrink-0 text-primary"
+                  strokeWidth={1.75}
+                />
+                <div>
+                  <h3 className="text-[14px] font-semibold">{title}</h3>
+                  <p className="mt-1 text-[13px] leading-relaxed text-ink-2">
+                    {body}
+                  </p>
+                </div>
+              </li>
+            ))}
+            <li className="flex items-center gap-3.5 bg-background p-5 sm:col-span-2 lg:col-span-2">
+              <ContactIcon
+                className="size-[18px] shrink-0 text-muted-foreground"
+                strokeWidth={1.75}
+              />
+              <p className="text-[13px] leading-relaxed text-ink-2">
+                Plus the employee directory, departments, roles for Admin, HR
+                and Viewer, CSV import and export, and a full audit log.
+              </p>
+            </li>
+          </ul>
         </section>
 
-        {/* Closing CTA */}
-        <section>
-          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-14 md:flex-row md:items-center">
-            <div>
-              <h2 className="text-xl font-semibold tracking-[-0.025em]">
-                Print your first badge today.
+        {/* ─── CTA band ─────────────────────────────────────────────────── */}
+        <section className={cn(DEEP, "relative overflow-hidden text-white")}>
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 lg:grid-cols-[1fr_1fr] lg:py-24">
+            <div className="relative z-10">
+              <h2 className="font-serif text-[2.25rem] leading-tight font-semibold tracking-[-0.015em] sm:text-[2.75rem]">
+                See {BRAND.name} in action
               </h2>
-              <p className="mt-1 text-sm text-ink-2">
-                The Starter plan is free and needs no card.
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/75">
+                Create a workspace, add a few people and scan your first card in
+                the time it takes to order business cards.
               </p>
+              <div className="mt-8">
+                <EmailCta signedIn={signedIn} id="cta-email" />
+              </div>
+              <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-white/75">
+                {["No app to install", "Works on iPhone and Android"].map(
+                  (t) => (
+                    <li key={t} className="flex items-center gap-1.5">
+                      <CheckIcon className="size-3.5 text-white" />
+                      {t}
+                    </li>
+                  )
+                )}
+              </ul>
             </div>
-            <Button asChild size="lg" className="h-10 px-4">
-              <Link href={primaryHref}>
-                {signedIn ? "Open dashboard" : "Create workspace"}
-                <ArrowRightIcon data-icon="inline-end" />
-              </Link>
-            </Button>
+            <div className="relative hidden h-[22rem] lg:block">
+              <div className="absolute top-40 left-10">
+                <IsometricMock qrSvg={qrBrand} />
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t bg-subtle">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <BrandLogo variant="mark" />
+      {/* ─── Footer ─────────────────────────────────────────────────────── */}
+      <footer className={cn(DEEPER, "text-white")}>
+        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
+          <div>
+            <Link
+              href="/"
+              className="flex w-fit items-center gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+            >
+              <span className="grid size-7 place-items-center rounded-md bg-white p-0.5">
+                <BrandMark className="size-full" />
+              </span>
+              <span className="text-[15px] font-bold tracking-[-0.03em]">
+                Digital Fueled
+              </span>
+            </Link>
+            <p className="mt-4 max-w-xs text-[13px] leading-relaxed text-white/60">
+              {BRAND.tagline}. Digital business cards, contact QR codes and NFC
+              for growing teams.
+            </p>
+          </div>
+          <FooterCol
+            title="Product"
+            links={[
+              ["#features", "Features"],
+              ["#how", "How it works"],
+              ["#included", "What's included"],
+            ]}
+          />
+          <FooterCol
+            title="Account"
+            links={[
+              ["/sign-in", "Sign in"],
+              ["/sign-up", "Create account"],
+              ["/forgot-password", "Reset password"],
+            ]}
+          />
+          <div>
+            <p className="text-[11px] font-medium tracking-[0.08em] text-white/45 uppercase">
+              Standards
+            </p>
+            <ul className="mt-4 grid gap-2.5 font-mono text-[12px] text-white/70">
+              <li>vCard 3.0 · RFC 2426</li>
+              <li>QR · ISO/IEC 18004</li>
+              <li>NFC · NDEF URI</li>
+            </ul>
+          </div>
+        </div>
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 px-6 py-5 text-[12px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              © {new Date().getFullYear()} {BRAND.name} · {BRAND.tagline}
+              © {new Date().getFullYear()} {BRAND.name}. All rights reserved.
+            </span>
+            <span>
+              Sessions are rate limited and every change is audit logged.
             </span>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link href="/sign-in" className="hover:text-foreground">
-              Sign in
-            </Link>
-            <Link href="/sign-up" className="hover:text-foreground">
-              Create account
-            </Link>
-            <span className="font-mono">vCard 3.0 · ISO/IEC 18004</span>
-          </nav>
         </div>
       </footer>
+    </div>
+  )
+}
+
+function BentoCard({
+  title,
+  body,
+  className,
+  children,
+}: {
+  title: string
+  body: string
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <article
+      className={cn(
+        "flex flex-col overflow-hidden rounded-xl border border-brand-border/60 bg-brand-subtle/60 dark:border-border dark:bg-card",
+        className
+      )}
+    >
+      <div className="flex min-h-56 flex-1 items-center justify-center px-6 pt-8 pb-4">
+        {children}
+      </div>
+      <div className="px-6 pt-2 pb-6">
+        <h3 className="text-[17px] font-semibold tracking-[-0.01em]">
+          {title}
+        </h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-ink-2">{body}</p>
+      </div>
+    </article>
+  )
+}
+
+function FooterCol({
+  title,
+  links,
+}: {
+  title: string
+  links: Array<[string, string]>
+}) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium tracking-[0.08em] text-white/45 uppercase">
+        {title}
+      </p>
+      <ul className="mt-4 grid gap-2.5 text-[13px]">
+        {links.map(([href, label]) => (
+          <li key={href}>
+            {href.startsWith("#") ? (
+              <a href={href} className="text-white/75 hover:text-white">
+                {label}
+              </a>
+            ) : (
+              <Link href={href} className="text-white/75 hover:text-white">
+                {label}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

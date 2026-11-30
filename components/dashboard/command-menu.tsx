@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import {
+  BarChart3Icon,
   BuildingIcon,
   LayoutGridIcon,
   PlusIcon,
@@ -175,6 +176,20 @@ export function CommandMenu({
                   <CommandItem value="qr" onSelect={() => go("/dashboard/qr")}>
                     <PrinterIcon />
                     QR &amp; Print center
+                  </CommandItem>
+                  <CommandItem
+                    value="analytics"
+                    onSelect={() => go("/dashboard/analytics")}
+                  >
+                    <BarChart3Icon />
+                    Card analytics
+                  </CommandItem>
+                  <CommandItem
+                    value="custom domain"
+                    onSelect={() => go("/dashboard/settings?tab=domain")}
+                  >
+                    <SettingsIcon />
+                    Custom domain
                   </CommandItem>
                   <CommandItem
                     value="settings"

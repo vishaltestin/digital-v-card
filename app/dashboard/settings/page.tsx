@@ -2,7 +2,9 @@ import type { Metadata } from "next"
 
 import { PageHeader } from "@/components/dashboard/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { appUrl } from "@/lib/env"
+import { resolveCardTemplate } from "@/lib/card-templates"
+import { appHost, appUrl, cardBaseUrl } from "@/lib/env"
+import { prisma } from "@/lib/db"
 import { listLocations, listTeam } from "@/lib/services/company"
 import { requireWorkspace } from "@/lib/session"
 import {
@@ -22,9 +24,17 @@ export default async function SettingsPage({
 }) {
   const { tab } = await searchParams
   const ws = await requireWorkspace()
-  const [locations, team] = await Promise.all([
+  const [locations, team, sample, overrides] = await Promise.all([
     listLocations(ws.company.id),
     listTeam(ws.company.id),
+    prisma.employee.findFirst({
+      where: { companyId: ws.company.id, isActive: true },
+      orderBy: { createdAt: "asc" },
+      select: { cardSlug: true },
+    }),
+    prisma.employee.count({
+      where: { companyId: ws.company.id, cardTemplate: { not: null } },
+    }),
   ])
   const canEdit = ws.can("company:update")
 
@@ -36,7 +46,7 @@ export default async function SettingsPage({
           { label: "Settings" },
         ]}
         title="Company settings"
-        description="Branding, office locations, the default QR template and team access."
+        description="Branding, office locations, card design, the QR template, custom domain and team access."
       />
       <div className="grid gap-4 p-6">
         {!canEdit ? (
@@ -52,7 +62,16 @@ export default async function SettingsPage({
           canEdit={canEdit}
           canManageTeam={ws.can("team:manage")}
           currentUserId={ws.user.id}
-          baseUrl={appUrl()}
+          baseUrl={cardBaseUrl(ws.company)}
+          appBaseUrl={appUrl()}
+          appHost={appHost()}
+          sampleSlug={sample?.cardSlug ?? null}
+          domain={{
+            domain: ws.company.customDomain,
+            token: ws.company.customDomainToken,
+            verifiedAt:
+              ws.company.customDomainVerifiedAt?.toISOString() ?? null,
+          }}
           company={{
             slug: ws.company.slug,
             logoData: ws.company.logoData,
@@ -73,6 +92,10 @@ export default async function SettingsPage({
           template={{
             qrDefaults: parseQrDefaults(ws.company.qrDefaults),
             cardFields: parseCardFields(ws.company.cardFields),
+          }}
+          design={{
+            current: resolveCardTemplate(null, ws.company.cardTemplate),
+            overrides,
           }}
           locations={locations.map((l) => ({
             id: l.id,

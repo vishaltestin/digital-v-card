@@ -10,7 +10,17 @@ const SESSION_COOKIES = [
  * private areas before rendering. Authoritative checks (session validity,
  * membership and RBAC) happen in `requireWorkspace()` / `getActor()`.
  */
+/** `/<name>-<token>` short card links (used on custom domains and NFC tags). */
+const SHORT_CARD = /^\/([a-z0-9]+(?:-[a-z0-9]+)*-[a-z2-9]{10})$/
+
 export function proxy(request: NextRequest) {
+  const short = SHORT_CARD.exec(request.nextUrl.pathname)
+  if (short) {
+    const url = request.nextUrl.clone()
+    url.pathname = `/c/${short[1]}`
+    return NextResponse.rewrite(url)
+  }
+
   const hasSession = SESSION_COOKIES.some((name) => request.cookies.has(name))
   const { pathname, search } = request.nextUrl
 
@@ -40,5 +50,7 @@ export const config = {
     "/print/:path*",
     "/api/qr/:path*",
     "/api/employees/:path*",
+    "/api/analytics/:path*",
+    "/:slug([a-z0-9-]+-[a-z2-9]{10})",
   ],
 }

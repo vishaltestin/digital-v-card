@@ -9,6 +9,11 @@ import {
   updateEmployeeAction,
 } from "@/app/dashboard/employees/actions"
 import { CountryCodeSelect } from "@/components/forms/country-code-select"
+import {
+  CARD_TEMPLATE_IDS,
+  CARD_TEMPLATES,
+  isCardTemplate,
+} from "@/lib/card-templates"
 import { ImageUpload } from "@/components/forms/image-upload"
 import { Button } from "@/components/ui/button"
 import {
@@ -43,6 +48,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useZodForm } from "@/hooks/use-zod-form"
 import {
   EMPTY_EMPLOYEE,
+  SOCIAL_FIELDS,
   employeeSchema,
   type EmployeeInput,
 } from "@/lib/validation/people"
@@ -65,8 +71,13 @@ export type EditableEmployee = {
   officeLocationId: string | null
   website: string | null
   linkedinUrl: string | null
+  xUrl: string | null
+  instagramUrl: string | null
+  facebookUrl: string | null
+  youtubeUrl: string | null
   avatarData: string | null
   bio: string | null
+  cardTemplate?: string | null
   isActive: boolean
 }
 
@@ -89,8 +100,13 @@ function toFormValues(
     officeLocationId: e.officeLocationId ?? "",
     website: e.website ?? "",
     linkedinUrl: e.linkedinUrl ?? "",
+    xUrl: e.xUrl ?? "",
+    instagramUrl: e.instagramUrl ?? "",
+    facebookUrl: e.facebookUrl ?? "",
+    youtubeUrl: e.youtubeUrl ?? "",
     avatarData: e.avatarData ?? "",
     bio: e.bio ?? "",
+    cardTemplate: isCardTemplate(e.cardTemplate) ? e.cardTemplate : "",
     isActive: e.isActive,
   }
 }
@@ -435,7 +451,7 @@ export function EmployeeSheet({
 
                 <Separator />
 
-                <Section title="Links & bio">
+                <Section title="Website, social & bio">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       control={form.control}
@@ -454,23 +470,28 @@ export function EmployeeSheet({
                         </FormItem>
                       )}
                     />
-                    <FormField
-                      control={form.control}
-                      name="linkedinUrl"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>LinkedIn</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="url"
-                              placeholder="https://www.linkedin.com/in/…"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {SOCIAL_FIELDS.map((social) => (
+                      <FormField
+                        key={social.key}
+                        control={form.control}
+                        name={social.key}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{social.label}</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="url"
+                                placeholder={social.placeholder}
+                                {...field}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ))}
                   </div>
                   <FormField
                     control={form.control}
@@ -483,6 +504,42 @@ export function EmployeeSheet({
                         </FormControl>
                         <FormDescription>
                           Shown on the Dynamic Card and in the .vcf NOTE field.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="cardTemplate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Card design</FormLabel>
+                        <Select
+                          value={field.value || "default"}
+                          onValueChange={(v) =>
+                            field.onChange(v === "default" ? "" : v)
+                          }
+                        >
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Company default" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="default">
+                              Company default
+                            </SelectItem>
+                            {CARD_TEMPLATE_IDS.map((id) => (
+                              <SelectItem key={id} value={id}>
+                                {CARD_TEMPLATES[id].name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>
+                          Overrides the design set in Settings → Card design for
+                          this person only.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

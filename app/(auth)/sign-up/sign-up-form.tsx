@@ -3,6 +3,11 @@
 import { useTransition } from "react"
 import { Loader2Icon } from "lucide-react"
 
+import {
+  AuthField,
+  AuthInput,
+  PasswordInput,
+} from "@/components/auth/auth-field"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,19 +16,23 @@ import {
   FormDescription,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
 import { useZodForm } from "@/hooks/use-zod-form"
 import { signUpSchema, type SignUpInput } from "@/lib/validation/auth"
 
 import { signUpAction } from "../actions"
 
-export function SignUpForm({ next }: { next?: string }) {
+export function SignUpForm({
+  next,
+  defaultEmail,
+}: {
+  next?: string
+  defaultEmail?: string
+}) {
   const [pending, startTransition] = useTransition()
   const form = useZodForm(signUpSchema, {
-    defaultValues: { name: "", email: "", password: "" },
+    defaultValues: { name: "", email: defaultEmail ?? "", password: "" },
   })
 
   const onSubmit = form.handleSubmit((values) => {
@@ -52,15 +61,16 @@ export function SignUpForm({ next }: { next?: string }) {
           control={form.control}
           name="name"
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Full name</FormLabel>
-              <FormControl>
-                <Input
-                  autoComplete="name"
-                  placeholder="Priya Sharma"
-                  {...field}
-                />
-              </FormControl>
+            <FormItem className="gap-1.5">
+              <AuthField label="Full name">
+                <FormControl>
+                  <AuthInput
+                    autoComplete="name"
+                    placeholder="Priya Sharma"
+                    {...field}
+                  />
+                </FormControl>
+              </AuthField>
               <FormMessage />
             </FormItem>
           )}
@@ -69,16 +79,17 @@ export function SignUpForm({ next }: { next?: string }) {
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Work email</FormLabel>
-              <FormControl>
-                <Input
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                  {...field}
-                />
-              </FormControl>
+            <FormItem className="gap-1.5">
+              <AuthField label="Work email">
+                <FormControl>
+                  <AuthInput
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@company.com"
+                    {...field}
+                  />
+                </FormControl>
+              </AuthField>
               <FormMessage />
             </FormItem>
           )}
@@ -87,22 +98,31 @@ export function SignUpForm({ next }: { next?: string }) {
           control={form.control}
           name="password"
           render={({ field }) => (
-            <FormItem>
-              <FormLabel>Password</FormLabel>
-              <FormControl>
-                <Input type="password" autoComplete="new-password" {...field} />
-              </FormControl>
-              <FormDescription>
+            <FormItem className="gap-1.5">
+              <AuthField label="Password">
+                <FormControl>
+                  <PasswordInput autoComplete="new-password" {...field} />
+                </FormControl>
+              </AuthField>
+              <FormDescription className="px-1">
                 At least 10 characters with a letter and a number.
               </FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" disabled={pending} className="mt-2">
+        <Button
+          type="submit"
+          disabled={pending}
+          className="mt-2 h-12 rounded-lg text-[15px] font-semibold"
+        >
           {pending ? <Loader2Icon className="animate-spin" /> : null}
-          Create account
+          Sign Up
         </Button>
+        <p className="text-center text-xs leading-relaxed text-muted-foreground">
+          After signing up you&apos;ll name your company workspace and add your
+          first employees.
+        </p>
       </form>
     </Form>
   )
